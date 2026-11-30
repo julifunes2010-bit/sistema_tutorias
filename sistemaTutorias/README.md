@@ -36,3 +36,11 @@ npm run dev
 ```sh
 npm run build
 ```
+
+### Guardar alumnos en Supabase
+
+1. Copiá `.env.example` a `.env` y completá `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` con los datos del proyecto. La clave `service_role` es secreta: mantenela solo en el servidor y no la publiques ni la uses en variables `VITE_`.
+2. Ejecutá el SQL de `supabase/migrations/20261129230000_create_course_students.sql` desde el SQL Editor de Supabase.
+3. Iniciá el servidor con `npm run server` y la aplicación con `npm run dev`.
+
+El servidor requiere iniciar sesión y valida el rol antes de permitir agregar alumnos. Después de actualizar el servidor, volvé a iniciar sesión para obtener el token; las sesiones también vencen al reiniciar el servidor o después de 12 horas.

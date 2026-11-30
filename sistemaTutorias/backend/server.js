@@ -15,6 +15,12 @@ const USERS_FILE = path.join(__dirname, "users-db.json")
 const app = express()
 const PORT = process.env.PORT || 3000
 const codigos = new Map()
+const sesiones = new Map()
+const DURACION_SESION_MS = 12 * 60 * 60 * 1000
+const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/+$/, "")
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
+const CURSOS_VALIDOS = ["1ro", "2do", "3ro", "4to"]
+const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 
 app.use(cors())
 app.use(express.json())
@@ -44,6 +50,77 @@ function comprobarPassword(password, usuario) {
   const esperado = Buffer.from(usuario.passwordHash, "base64")
   const actual = crypto.scryptSync(password, salt, 64)
   return crypto.timingSafeEqual(actual, esperado)
+}
+
+function crearSesion(email) {
+  const ahora = Date.now()
+  for (const [token, sesion] of sesiones) {
+    if (sesion.expiraEn <= ahora) sesiones.delete(token)
+  }
+
+  const token = crypto.randomBytes(32).toString("hex")
+  sesiones.set(token, { email, expiraEn: ahora + DURACION_SESION_MS })
+  return token
+}
+
+async function usuarioAutenticado(req) {
+  const autorizacion = req.get("authorization") || ""
+  const [tipo, token] = autorizacion.split(" ")
+  if (tipo !== "Bearer" || !token) return null
+
+  const sesion = sesiones.get(token)
+  if (!sesion || sesion.expiraEn <= Date.now()) {
+    sesiones.delete(token)
+    return null
+  }
+
+  const usuarios = await leerUsuarios()
+  const usuario = usuarios[sesion.email]
+  if (!usuario) {
+    sesiones.delete(token)
+    return null
+  }
+
+  return { email: sesion.email, rol: usuario.rol }
+}
+
+function supabaseConfigurado(res) {
+  if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) return true
+  res.status(503).json({
+    mensaje: "Configurá SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el archivo .env del servidor."
+  })
+  return false
+}
+
+async function solicitarSupabase(endpoint, opciones = {}) {
+  const respuesta = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
+    ...opciones,
+    headers: {
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+      ...opciones.headers
+    }
+  })
+
+  const texto = await respuesta.text()
+  let datos = null
+  if (texto) {
+    try {
+      datos = JSON.parse(texto)
+    } catch {
+      throw new Error("Supabase devolvió una respuesta inválida.")
+    }
+  }
+
+  if (!respuesta.ok) {
+    const error = new Error(datos?.message || "La solicitud a Supabase falló.")
+    error.status = respuesta.status
+    error.code = datos?.code
+    throw error
+  }
+
+  return datos
 }
 
 const transporter = nodemailer.createTransport({
@@ -89,7 +166,80 @@ app.post("/api/login", async (req, res) => {
     return res.status(401).json({ mensaje: "El correo o la contraseña son incorrectos." })
   }
 
-  res.json({ mensaje: "Inicio de sesión correcto.", usuario: { email, rol: usuario.rol } })
+  res.json({
+    mensaje: "Inicio de sesión correcto.",
+    usuario: { email, rol: usuario.rol },
+    sessionToken: crearSesion(email)
+  })
+})
+
+app.get("/api/cursos/alumnos", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!supabaseConfigurado(res)) return
+
+  try {
+    const query = new URLSearchParams({
+      select: "id,course_id,name,created_at",
+      order: "created_at.asc"
+    })
+    const filas = await solicitarSupabase(`course_students?${query}`)
+    if (!Array.isArray(filas)) throw new Error("Supabase devolvió una lista de alumnos inválida.")
+
+    const alumnos = Object.fromEntries(CURSOS_VALIDOS.map(cursoId => [cursoId, []]))
+    for (const fila of filas) {
+      if (alumnos[fila.course_id]) {
+        alumnos[fila.course_id].push({ id: fila.id, nombre: fila.name })
+      }
+    }
+
+    res.json({ alumnos })
+  } catch (error) {
+    console.error("Error cargando alumnos desde Supabase:", error)
+    res.status(500).json({
+      mensaje: "No se pudieron cargar los alumnos. Verificá la conexión y que exista la tabla course_students."
+    })
+  }
+})
+
+app.post("/api/cursos/:cursoId/alumnos", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!ROLES_ADMINISTRATIVOS.includes(usuario.rol)) {
+    return res.status(403).json({ mensaje: "Solo los administradores pueden agregar alumnos a los cursos." })
+  }
+  if (!CURSOS_VALIDOS.includes(req.params.cursoId)) {
+    return res.status(400).json({ mensaje: "El curso seleccionado no es válido." })
+  }
+  if (!supabaseConfigurado(res)) return
+
+  const nombre = typeof req.body?.nombre === "string" ? req.body.nombre.trim() : ""
+  if (!nombre || nombre.length > 100) {
+    return res.status(400).json({ mensaje: "Ingresá un nombre de hasta 100 caracteres." })
+  }
+
+  try {
+    const filas = await solicitarSupabase("course_students", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        course_id: req.params.cursoId,
+        name: nombre,
+        created_by: usuario.email
+      })
+    })
+    const fila = Array.isArray(filas) ? filas[0] : null
+    if (!fila) throw new Error("Supabase no devolvió el alumno guardado.")
+
+    res.status(201).json({ alumno: { id: fila.id, nombre: fila.name } })
+  } catch (error) {
+    if (error.code === "23505" || error.status === 409) {
+      return res.status(409).json({ mensaje: "Ese alumno ya está agregado a este curso." })
+    }
+
+    console.error("Error guardando alumno en Supabase:", error)
+    res.status(500).json({ mensaje: "No se pudo guardar el alumno en Supabase." })
+  }
 })
 
 app.post("/api/enviar-codigo", async (req, res) => {

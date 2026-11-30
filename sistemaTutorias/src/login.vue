@@ -42,6 +42,7 @@ async function iniciarSesion() {
     if (recordar.value) localStorage.setItem("recordarEmail", correo)
     else localStorage.removeItem("recordarEmail")
     localStorage.setItem("usuario", JSON.stringify(datos.usuario))
+    localStorage.setItem("sessionToken", datos.sessionToken)
     router.push("/home")
   } catch (e) { error.value = e.message || "No se pudo conectar con el servidor." }
   finally { cargando.value = false }

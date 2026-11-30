@@ -539,7 +539,8 @@ export default {
 
 
     cerrarSesion() {
-
+      localStorage.removeItem("usuario")
+      localStorage.removeItem("sessionToken")
       this.$router.push("/")
 
     }

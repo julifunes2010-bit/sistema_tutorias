@@ -154,6 +154,13 @@
 
       </div>
 
+      <div v-if="mensajeError" class="courses-error" role="alert">
+        <span>{{ mensajeError }}</span>
+        <button v-if="errorCargaAlumnos" type="button" @click="cargarAlumnos">
+          Reintentar
+        </button>
+      </div>
+
 
       <!-- =========================================
            FILTROS
@@ -171,10 +178,6 @@
 
             <option value="Todos">
               Todos
-            </option>
-
-            <option value="5to">
-              5to año
             </option>
 
             <option value="4to">
@@ -214,10 +217,6 @@
               2026
             </option>
 
-            <option value="2025">
-              2025
-            </option>
-
           </select>
 
         </div>
@@ -248,15 +247,15 @@
                 </th>
 
                 <th>
-                  Turno
-                </th>
-
-                <th>
                   Docente
                 </th>
 
                 <th>
                   Contacto
+                </th>
+
+                <th>
+                  Alumnos
                 </th>
 
               </tr>
@@ -290,21 +289,42 @@
 
 
                 <td>
-
-                  <span class="turno">
-                    {{ curso.turno }}
-                  </span>
-
-                </td>
-
-
-                <td>
                   {{ curso.docente }}
                 </td>
 
 
                 <td class="contact">
                   {{ curso.contacto }}
+                </td>
+
+                <td class="students-cell">
+                  <ul v-if="alumnosPorCurso[curso.id]?.length" class="student-list">
+                    <li v-for="alumno in alumnosPorCurso[curso.id]" :key="alumno.id">
+                      {{ alumno.nombre }}
+                    </li>
+                  </ul>
+                  <span v-else-if="cargandoAlumnos" class="no-students">Cargando alumnos...</span>
+                  <span v-else-if="errorCargaAlumnos" class="no-students">No se pudo cargar la lista.</span>
+                  <span v-else class="no-students">Sin alumnos asignados</span>
+
+                  <form
+                    v-if="puedeAdministrarAlumnos && !errorCargaAlumnos"
+                    class="student-form"
+                    @submit.prevent="agregarAlumno(curso)"
+                  >
+                    <input
+                      v-model="nuevoAlumnoPorCurso[curso.id]"
+                      type="text"
+                      :aria-label="`Nombre del alumno para ${curso.nombre}`"
+                      placeholder="Nombre del alumno"
+                      maxlength="100"
+                      required
+                      @input="mensajeError = ''"
+                    >
+                    <button type="submit" :disabled="guardandoAlumnoPorCurso[curso.id]">
+                      {{ guardandoAlumnoPorCurso[curso.id] ? "Guardando..." : "Agregar" }}
+                    </button>
+                  </form>
                 </td>
 
               </tr>
@@ -372,97 +392,139 @@
 
 
 <script>
+const API = "http://localhost:3000/api"
+const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
+
+const cursosIniciales = [
+  { id: "1ro", nombre: "1ro", ano: "2026", docente: "Docente 1", contacto: "3548 32-0643" },
+  { id: "2do", nombre: "2do", ano: "2026", docente: "Docente 2", contacto: "3548 32-0643" },
+  { id: "3ro", nombre: "3ro", ano: "2026", docente: "Docente 3", contacto: "3548 32-0643" },
+  { id: "4to", nombre: "4to", ano: "2026", docente: "Docente 4", contacto: "3548 32-0643" }
+]
+
+async function solicitarApi(ruta, opciones = {}) {
+  const sessionToken = localStorage.getItem("sessionToken")
+  if (!sessionToken) {
+    throw new Error("Tu sesión no está activa. Volvé a iniciar sesión.")
+  }
+
+  let respuesta
+  try {
+    respuesta = await fetch(`${API}${ruta}`, {
+      ...opciones,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+        ...opciones.headers
+      }
+    })
+  } catch {
+    throw new Error("No se pudo conectar con el servidor.")
+  }
+
+  const datos = await respuesta.json()
+  if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo completar la operación.")
+  return datos
+}
+
+function leerUsuarioActual() {
+  try {
+    return JSON.parse(localStorage.getItem("usuario") || "null")
+  } catch {
+    return null
+  }
+}
 
 export default {
-
   name: "Cursos",
 
-
   data() {
-
     return {
-
       cursoSeleccionado: "Todos",
-
       anoSeleccionado: "Todos",
-
-
-      // Datos de ejemplo
-      // Después los podemos conectar con una base de datos
-
-      cursos: [
-
-        {
-          id: 1,
-          nombre: "5to Programación",
-          ano: "2026",
-          turno: "Mañana",
-          docente: "Docente 1",
-          contacto: "3548 32-0643"
-        },
-
-        {
-          id: 2,
-          nombre: "5to Programación",
-          ano: "2026",
-          turno: "Tarde",
-          docente: "Docente 2",
-          contacto: "3548 32-0643"
-        },
-
-        {
-          id: 3,
-          nombre: "4to Programación",
-          ano: "2026",
-          turno: "Mañana",
-          docente: "Docente 3",
-          contacto: "3548 32-0643"
-        },
-
-        {
-          id: 4,
-          nombre: "3ro Programación",
-          ano: "2026",
-          turno: "Tarde",
-          docente: "Docente 4",
-          contacto: "3548 32-0643"
-        }
-
-      ]
-
+      cursos: cursosIniciales,
+      usuario: leerUsuarioActual(),
+      alumnosPorCurso: Object.fromEntries(cursosIniciales.map(curso => [curso.id, []])),
+      nuevoAlumnoPorCurso: {},
+      guardandoAlumnoPorCurso: {},
+      mensajeError: "",
+      cargandoAlumnos: true,
+      errorCargaAlumnos: false
     }
-
   },
 
+  created() {
+    this.cargarAlumnos()
+  },
 
   computed: {
+    puedeAdministrarAlumnos() {
+      return ROLES_ADMINISTRATIVOS.includes(this.usuario?.rol)
+    },
 
     cursosFiltrados() {
-
       return this.cursos.filter(curso => {
-
         const coincideCurso =
           this.cursoSeleccionado === "Todos" ||
-          curso.nombre.toLowerCase().includes(
-            this.cursoSeleccionado.toLowerCase()
-          )
-
-
+          curso.nombre.toLowerCase() === this.cursoSeleccionado.toLowerCase()
         const coincideAno =
           this.anoSeleccionado === "Todos" ||
           curso.ano === this.anoSeleccionado
 
-
         return coincideCurso && coincideAno
-
       })
-
     }
+  },
 
+  methods: {
+    async cargarAlumnos() {
+      this.cargandoAlumnos = true
+      this.errorCargaAlumnos = false
+      this.mensajeError = ""
+
+      try {
+        const datos = await solicitarApi("/cursos/alumnos")
+        this.alumnosPorCurso = {
+          ...Object.fromEntries(cursosIniciales.map(curso => [curso.id, []])),
+          ...datos.alumnos
+        }
+      } catch (error) {
+        this.errorCargaAlumnos = true
+        this.mensajeError = error.message || "No se pudieron cargar los alumnos desde Supabase."
+      } finally {
+        this.cargandoAlumnos = false
+      }
+    },
+
+    async agregarAlumno(curso) {
+      if (!this.puedeAdministrarAlumnos) return
+
+      const nombre = (this.nuevoAlumnoPorCurso[curso.id] || "").trim()
+      if (!nombre) return
+
+      const listaActual = this.alumnosPorCurso[curso.id] || []
+      if (listaActual.some(alumno => alumno.nombre.toLocaleLowerCase("es") === nombre.toLocaleLowerCase("es"))) {
+        this.mensajeError = "Ese alumno ya está agregado a este curso."
+        return
+      }
+
+      this.guardandoAlumnoPorCurso[curso.id] = true
+      this.mensajeError = ""
+      try {
+        const datos = await solicitarApi(`/cursos/${curso.id}/alumnos`, {
+          method: "POST",
+          body: JSON.stringify({ nombre })
+        })
+        this.alumnosPorCurso[curso.id] = [...listaActual, datos.alumno]
+        this.nuevoAlumnoPorCurso[curso.id] = ""
+      } catch (error) {
+        this.mensajeError = error.message || "No se pudo guardar el alumno en Supabase."
+      } finally {
+        this.guardandoAlumnoPorCurso[curso.id] = false
+      }
+    }
   }
-
 }
-
 </script>
 
 
@@ -768,6 +830,16 @@ export default {
 
 }
 
+.courses-error {
+
+  margin: -15px 0 20px;
+
+  color: #b42318;
+
+  font-size: 14px;
+
+}
+
 
 /* =========================================
    FILTROS
@@ -886,7 +958,7 @@ table {
 
   border-collapse: collapse;
 
-  min-width: 700px;
+  min-width: 900px;
 
 }
 
@@ -985,33 +1057,80 @@ tbody tr:hover {
 
 
 /* =========================================
-   TURNO
-========================================= */
-
-.turno {
-
-  display: inline-block;
-
-  padding: 5px 10px;
-
-  border-radius: 20px;
-
-  background: #f0f2ff;
-
-  color: #5159d8;
-
-  font-size: 12px;
-
-}
-
-
-/* =========================================
    CONTACTO
 ========================================= */
 
 .contact {
 
   color: #777;
+
+}
+
+.students-cell {
+
+  min-width: 260px;
+
+}
+
+.student-list {
+
+  margin: 0 0 10px;
+
+  padding-left: 18px;
+
+}
+
+.no-students {
+
+  display: inline-block;
+
+  margin-bottom: 10px;
+
+  color: #888;
+
+}
+
+.student-form {
+
+  display: flex;
+
+  gap: 8px;
+
+}
+
+.student-form input {
+
+  min-width: 0;
+
+  height: 36px;
+
+  padding: 0 10px;
+
+  border: 1px solid #d6d9df;
+
+  border-radius: 7px;
+
+}
+
+.student-form button {
+
+  padding: 0 12px;
+
+  border: 0;
+
+  border-radius: 7px;
+
+  background: #5159d8;
+
+  color: white;
+
+  cursor: pointer;
+
+}
+
+.student-form button:hover {
+
+  background: #4149c4;
 
 }
 
