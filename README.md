@@ -1,8 +1,13 @@
-# Sistema de Tutorías ProA
+<p align="center">
+  <img src="sistemaTutorias/src/assets/proa.jpg" width="110" alt="Logo de ProA">
+</p>
 
-Aplicación web para organizar tutorías escolares. Permite iniciar y registrar sesiones, administrar citaciones, consultar cursos y reportes, editar el perfil y cambiar preferencias de visualización. El proyecto está en desarrollo.
+<h1 align="center">Sistema de Tutorías ProA</h1>
+<p align="center"><strong>Una herramienta escolar para organizar las tutorías de ProA.</strong></p>
 
-## Tecnologías
+El proyecto reúne el acceso de docentes, la gestión de citaciones y la consulta de cursos y reportes. Está en desarrollo; algunas funciones todavía usan datos guardados en el navegador.
+
+## Con qué está hecho
 
 - Vue 3 para la interfaz.
 - Vite 8 para desarrollo y compilación.
@@ -11,13 +16,13 @@ Aplicación web para organizar tutorías escolares. Permite iniciar y registrar 
 - Supabase Edge Functions y Resend para el chat de ayuda por correo.
 - JavaScript, HTML y CSS.
 
-## Requisitos
+## Para empezar
 
 - Node.js `^22.18.0` o `>=24.12.0` (según `sistemaTutorias/package.json`).
 - npm.
 - Un proyecto de Supabase con Auth configurado para usar la aplicación. La base local descrita por `sistemaTutorias/supabase/config.toml` requiere Docker y Supabase CLI solo si se desea levantar el stack local.
 
-## Estructura
+## Cómo está organizado
 
 ```text
 .
@@ -126,9 +131,40 @@ La autenticación por correo en local usa el servidor de correo de pruebas de Su
 - Funciones Edge: `sistemaTutorias/supabase/functions/`.
 - Formateo del proyecto: no se declara actualmente un script de lint o pruebas en `sistemaTutorias/package.json`.
 
-## Colaboradores
+## Personas desarrolladoras del proyecto
 
-- Maximo Sandoval — [GitHub](https://github.com/meteoro-sys)
-- Julian Funes — [GitHub](https://github.com/julifunes2010-bit)
-- Yair Lozano — [GitHub](https://github.com/yairLozano)
-- Profesor: Luis Siccardi — [GitHub](https://github.com/luis-siccardi)
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/meteoro-sys">
+        <img src="https://github.com/meteoro-sys.png" width="115" alt="Perfil de Maximo Sandoval"><br>
+        <sub><b>Maximo Sandoval</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/julifunes2010-bit">
+        <img src="https://github.com/julifunes2010-bit.png" width="115" alt="Perfil de Julian Funes"><br>
+        <sub><b>Julian Funes</b></sub>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/yairLozano">
+        <img src="https://github.com/yairLozano.png" width="115" alt="Perfil de Yair Lozano"><br>
+        <sub><b>Yair Lozano</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
+
+## Profesor
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/luis-siccardi">
+        <img src="https://github.com/Luis-Siccardi.png" width="115" alt="Perfil de Luis Siccardi"><br>
+        <sub><b>Luis Siccardi</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
