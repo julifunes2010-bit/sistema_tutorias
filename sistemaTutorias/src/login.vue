@@ -266,6 +266,22 @@ function correoNormalizado(correo) {
   return String(correo || "").trim().toLowerCase()
 }
 
+function mensajeDeInicioFallido(error) {
+  const codigo = String(error?.code || "").toLowerCase()
+  const mensaje = String(error?.message || "").toLowerCase()
+
+  if (codigo === "email_not_confirmed" || mensaje.includes("email not confirmed")) {
+    return "Primero confirmá tu correo desde el enlace que te enviamos."
+  }
+  if (mensaje.includes("invalid login credentials")) {
+    return "El correo o la contraseña no coinciden. Revisá los datos o recuperá tu contraseña."
+  }
+  if (mensaje.includes("fetch failed") || mensaje.includes("network") || mensaje.includes("failed to fetch")) {
+    return "No se pudo conectar con el servicio de inicio de sesión. Revisá tu conexión e intentá de nuevo."
+  }
+  return error?.message || "No se pudo iniciar sesión. Revisá tu conexión e intentá de nuevo."
+}
+
 function correoRecordado() {
   try {
     return localStorage.getItem(REMEMBERED_EMAIL_KEY) || ""
@@ -317,7 +333,7 @@ export default {
 
         await this.router.push("/home")
       } catch (error) {
-        this.mensajeError = error?.message || "No se pudo iniciar sesión. Revisá tu conexión e intentá de nuevo."
+        this.mensajeError = mensajeDeInicioFallido(error)
       } finally {
         this.cargando = false
       }

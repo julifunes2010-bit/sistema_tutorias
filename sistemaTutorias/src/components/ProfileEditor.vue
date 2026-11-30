@@ -1,13 +1,13 @@
 <template>
   <div class="profile-editor">
-    <button class="profile-trigger" type="button" aria-haspopup="dialog" @click="abrirEditor">
+    <button class="profile-trigger" type="button" aria-haspopup="dialog" :disabled="!userId" @click="abrirEditor">
       <span class="profile-avatar" aria-hidden="true">
         <img v-if="perfil.photo" :src="perfil.photo" alt="">
         <span v-else>{{ iniciales }}</span>
       </span>
       <span class="profile-label">
         <strong>Profe {{ nombreVisible }}</strong>
-        <small>Docente</small>
+        <small>{{ correo || "Cuenta" }}</small>
       </span>
     </button>
 
@@ -60,24 +60,45 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
+import { supabase } from "../lib/supabase.js"
+import { userStorageKey } from "../lib/userStorage.js"
 
-const PROFILE_KEY = "sistemaTutoriasProfile"
 const emit = defineEmits(["saved"])
-const defaultProfile = { nombre: "Luis", apellido: "", photo: "" }
-const perfil = ref(leerPerfil())
+const defaultProfile = { nombre: "", apellido: "", photo: "" }
+const userId = ref("")
+const correo = ref("")
+const perfil = ref({ ...defaultProfile })
 const borrador = ref({ ...perfil.value })
 const abierto = ref(false)
 const error = ref("")
 const guardado = ref(false)
 
-function leerPerfil() {
+function leerPerfil(user) {
+  const meta = user?.user_metadata || {}
+  const localName = String(user?.email || "").split("@")[0]
+  let photo = ""
   try {
-    return { ...defaultProfile, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}") }
-  } catch {
-    return { ...defaultProfile }
+    photo = localStorage.getItem(userStorageKey(userId.value, "profile-photo")) || ""
+  } catch { /* La foto es opcional. */ }
+  return {
+    nombre: meta.profile_nombre || meta.full_name || localName || "Docente",
+    apellido: meta.profile_apellido || "",
+    photo
   }
 }
+
+onMounted(async () => {
+  const { data, error: authError } = await supabase.auth.getUser()
+  if (authError || !data.user) {
+    error.value = "No se pudo cargar el perfil de la cuenta. Cerrá sesión y volvé a ingresar."
+    return
+  }
+  userId.value = data.user.id
+  correo.value = data.user.email || ""
+  perfil.value = leerPerfil(data.user)
+  borrador.value = { ...perfil.value }
+})
 
 const nombreVisible = computed(() => [perfil.value.nombre, perfil.value.apellido].filter(Boolean).join(" "))
 const iniciales = computed(() => obtenerIniciales(perfil.value))
@@ -87,9 +108,13 @@ function obtenerIniciales(datos) {
   return [datos.nombre, datos.apellido].filter(Boolean).map(parte => parte[0]).join("").toUpperCase() || "LS"
 }
 
-function abrirEditor() {
-  // Recarga el perfil persistido al abrir, por si se actualizó desde otra pantalla.
-  perfil.value = leerPerfil()
+async function abrirEditor() {
+  const { data, error: authError } = await supabase.auth.getUser()
+  if (authError || data.user?.id !== userId.value) {
+    error.value = "No se pudo verificar la cuenta. Volvé a ingresar."
+    return
+  }
+  perfil.value = leerPerfil(data.user)
   borrador.value = { ...perfil.value }
   error.value = ""
   guardado.value = false
@@ -124,17 +149,31 @@ function cargarFoto(evento) {
   lector.readAsDataURL(archivo)
 }
 
-function guardarPerfil() {
+async function guardarPerfil() {
   error.value = ""
   try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(borrador.value))
+    if (!userId.value) throw new Error("No se encontró una cuenta activa.")
+    const { data: current, error: authError } = await supabase.auth.getUser()
+    if (authError || current.user?.id !== userId.value) {
+      throw new Error("La sesión cambió. Volvé a ingresar para editar este perfil.")
+    }
+    const { error: updateError } = await supabase.auth.updateUser({
+      data: {
+        ...current.user.user_metadata,
+        profile_nombre: borrador.value.nombre,
+        profile_apellido: borrador.value.apellido
+      }
+    })
+    if (updateError) throw updateError
+    if (borrador.value.photo) localStorage.setItem(userStorageKey(userId.value, "profile-photo"), borrador.value.photo)
+    else localStorage.removeItem(userStorageKey(userId.value, "profile-photo"))
     perfil.value = { ...borrador.value }
     // Notifica a Inicio para actualizar el saludo inmediatamente, además de persistir el perfil.
     emit("saved", { ...perfil.value })
     guardado.value = true
     setTimeout(() => { abierto.value = false; guardado.value = false }, 650)
   } catch {
-    error.value = "No se pudo guardar el perfil en este navegador. Probá con una imagen más pequeña."
+    error.value = "No se pudo guardar el perfil. Revisá tu conexión y volvé a intentarlo."
   }
 }
 </script>

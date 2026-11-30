@@ -86,7 +86,7 @@
 
             <div class="campo campo-completo">
               <label for="docente">Docente</label>
-              <input id="docente" type="text" value="Luis S. Scoccia" disabled>
+              <input id="docente" type="text" :value="docenteActual" disabled>
             </div>
 
             <div class="campo">
@@ -139,8 +139,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
+import { supabase } from "./lib/supabase.js"
+import { readUserJson, writeUserJson } from "./lib/userStorage.js"
 
 const router = useRouter()
 
@@ -149,6 +151,7 @@ const materia = ref("")
 const fecha = ref("")
 const hora = ref("")
 const mensaje = ref("")
+const docenteActual = ref("")
 const anosDisponibles = ["1° Año", "2° Año", "3° Año", "4° Año", "5° Año", "6° Año"]
 const horariosDisponibles = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -165,7 +168,18 @@ const fechaFormateada = computed(() => {
     .format(new Date(`${fecha.value}T00:00:00`))
 })
 
-function crearCitacion() {
+function nombreDelUsuario(user) {
+  const meta = user?.user_metadata || {}
+  const nombre = meta.profile_nombre || meta.full_name || user?.email?.split("@")[0] || "Docente"
+  return [nombre, meta.profile_apellido].filter(Boolean).join(" ")
+}
+
+onMounted(async () => {
+  const { data, error } = await supabase.auth.getUser()
+  if (!error && data.user) docenteActual.value = nombreDelUsuario(data.user)
+})
+
+async function crearCitacion() {
   if (!anosDisponibles.includes(ano.value)) {
     mensaje.value = "Seleccioná un año válido, del 1° al 6° Año."
     return
@@ -179,14 +193,20 @@ function crearCitacion() {
   const nuevaCitacion = {
     ano: ano.value,
     materia: materia.value,
-    docente: "Luis S. Scoccia",
+    docente: nombreDelUsuario(auth.user),
     fecha: fecha.value,
     hora: hora.value
   }
 
+  const { data: auth, error: authError } = await supabase.auth.getUser()
+  if (authError || !auth.user) {
+    mensaje.value = "Tu sesión venció. Iniciá sesión de nuevo para crear una citación."
+    return
+  }
+
   let citaciones = []
   try {
-    const guardadas = JSON.parse(localStorage.getItem("citaciones") || "[]")
+    const guardadas = readUserJson(auth.user.id, "citaciones", [])
     citaciones = Array.isArray(guardadas) ? guardadas : []
   } catch {
     // Si el almacenamiento quedó corrupto, se informa y se evita descartar o pisar datos en silencio.
@@ -202,7 +222,7 @@ function crearCitacion() {
 
   citaciones.push(nuevaCitacion)
   try {
-    localStorage.setItem("citaciones", JSON.stringify(citaciones))
+    writeUserJson(auth.user.id, "citaciones", citaciones)
   } catch {
     // El formulario permanece visible si el navegador no permite guardar.
     mensaje.value = "No se pudo guardar la citación en este navegador."

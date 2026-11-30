@@ -147,6 +147,8 @@
 <script>
 import { useRouter } from "vue-router"
 import ProfileEditor from "./components/ProfileEditor.vue"
+import { supabase } from "./lib/supabase.js"
+import { readUserJson } from "./lib/userStorage.js"
 
 export default {
   name: "Home",
@@ -154,13 +156,16 @@ export default {
   components: { ProfileEditor },
 
   data() {
-    let perfil = { nombre: "Luis", apellido: "" }
-    try {
-      perfil = { ...perfil, ...JSON.parse(localStorage.getItem("sistemaTutoriasProfile") || "{}") }
-    } catch {
-      // Si hay datos locales inválidos, se conserva el nombre de ejemplo.
-    }
-    return { perfilNombre: [perfil.nombre, perfil.apellido].filter(Boolean).join(" ") }
+    return { perfilNombre: "Docente", userId: "" }
+  },
+
+  async mounted() {
+    const { data, error } = await supabase.auth.getUser()
+    if (error || !data.user) return
+    this.userId = data.user.id
+    const metadata = data.user.user_metadata || {}
+    const nombre = metadata.profile_nombre || metadata.full_name || data.user.email?.split("@")[0] || "Docente"
+    this.perfilNombre = [nombre, metadata.profile_apellido].filter(Boolean).join(" ")
   },
 
   methods: {
@@ -173,12 +178,8 @@ export default {
   // Las tarjetas se calculan a partir de las citaciones guardadas y dejan de mostrar cifras de ejemplo.
   computed: {
     citacionesGuardadas() {
-      try {
-        const datos = JSON.parse(localStorage.getItem("citaciones") || "[]")
-        return Array.isArray(datos) ? datos : []
-      } catch {
-        return []
-      }
+      const datos = readUserJson(this.userId, "citaciones", [])
+      return Array.isArray(datos) ? datos : []
     },
     proximasLista() {
       const ahora = new Date()

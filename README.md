@@ -95,7 +95,9 @@ Las rutas privadas requieren una sesión de Supabase; `/`, `/register` y `/recup
 ## Datos y comportamiento actual
 
 - Supabase Auth administra las cuentas y sesiones. El registro exige correo institucional y contraseña de al menos 8 caracteres; según la configuración de Auth, puede ser necesario confirmar el correo antes de entrar.
-- Las citaciones, el perfil, el tema visual y la preferencia de notificaciones se conservan en `localStorage` del navegador. No se sincronizan entre dispositivos ni entre navegadores, y borrar los datos del sitio los elimina.
+- Cada cuenta tiene su propio nombre y apellido, guardados en los metadatos de su usuario de Supabase Auth. El perfil muestra el correo de la sesión activa y usa ese correo como nombre inicial hasta que se edite.
+- Las citaciones y la foto de perfil se guardan en `localStorage`, separadas por el identificador de la cuenta. Solo están disponibles en ese navegador; no se sincronizan entre dispositivos y borrar los datos del sitio las elimina.
+- El tema visual y la preferencia de notificaciones también se conservan localmente en el navegador.
 - La lista de cursos contiene actualmente datos de ejemplo locales.
 - No hay migraciones SQL ni esquema de tablas versionado en `sistemaTutorias/supabase/` en este repositorio. Para compartir datos entre usuarios, el esquema, permisos y políticas RLS deben configurarse en Supabase.
 - `src/main.js` limpia claves antiguas del prototipo (`sistemaTutoriasUsers` y `sistemaTutoriasSession`) para no conservar el almacenamiento de contraseñas local del prototipo.

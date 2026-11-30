@@ -104,20 +104,22 @@
 
 <script setup>
 import { ref, onMounted } from "vue"
+import { supabase } from "./lib/supabase.js"
+import { readUserJson, writeUserJson } from "./lib/userStorage.js"
 
 const citaciones = ref([])
+let userId = ""
 
-function cargarCitaciones() {
-  try {
-    const guardadas = JSON.parse(localStorage.getItem("citaciones") || "[]")
-    // Valida la forma del dato guardado antes de renderizarlo para evitar que un JSON inválido rompa la pantalla.
-    citaciones.value = (Array.isArray(guardadas) ? guardadas : []).map(citacion => ({
-      ...citacion,
-      estado: citacion.estado || "pendiente"
-    }))
-  } catch {
-    citaciones.value = []
-  }
+async function cargarCitaciones() {
+  const { data, error } = await supabase.auth.getUser()
+  if (error || !data.user) return
+  userId = data.user.id
+  const guardadas = readUserJson(userId, "citaciones", [])
+  // Valida la forma del dato guardado antes de renderizarlo.
+  citaciones.value = (Array.isArray(guardadas) ? guardadas : []).map(citacion => ({
+    ...citacion,
+    estado: citacion.estado || "pendiente"
+  }))
 }
 
 function alternarEstado(index) {
@@ -125,7 +127,8 @@ function alternarEstado(index) {
     ? "pendiente"
     : "realizada"
   try {
-    localStorage.setItem("citaciones", JSON.stringify(citaciones.value))
+    if (!userId) throw new Error("No hay una cuenta activa.")
+    writeUserJson(userId, "citaciones", citaciones.value)
   } catch {
     // Revierte la marca visual si el almacenamiento no pudo actualizarse.
     citaciones.value[index].estado = citaciones.value[index].estado === "realizada" ? "pendiente" : "realizada"
