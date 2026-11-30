@@ -1,90 +1,134 @@
-![🎓 TUTORÍAS PROA](https://capsule-render.vercel.app/api?type=waving&color=0:111827,35:312E81,65:6366F1,100:A5B4FC&height=230&section=header&text=%20SISTEMA%20TUTORIAS%20&fontSize=55&fontColor=FFFFFF&fontAlignY=40&animation=fadeIn)
+# Sistema de Tutorías ProA
 
-<p align="center">
-  <b> Plataforma web para la gestión de tutorías escolares</b>
-</p>
+Aplicación web para organizar tutorías escolares. Permite iniciar y registrar sesiones, administrar citaciones, consultar cursos y reportes, editar el perfil y cambiar preferencias de visualización. El proyecto está en desarrollo.
 
-<p align="center">
-  Sistema desarrollado con Vue.js para organizar, consultar y gestionar información relacionada con tutorías.
-</p>
+## Tecnologías
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Vue.js-3-42b883?style=for-the-badge&logo=vuedotjs&logoColor=white">
-  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white">
-  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black">
-  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white">
-  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white">
-</p>
+- Vue 3 para la interfaz.
+- Vite 8 para desarrollo y compilación.
+- Vue Router para navegación entre pantallas.
+- Supabase Auth para registro, inicio de sesión, recuperación de contraseña y cierre de sesión.
+- Supabase Edge Functions y Resend para el chat de ayuda por correo.
+- JavaScript, HTML y CSS.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/STATUS-EN%20DESARROLLO-6366F1?style=for-the-badge">
-  <img src="https://img.shields.io/badge/VERSION-1.0-A5B4FC?style=for-the-badge">
-</p>
+## Requisitos
 
-#  Objetivo
+- Node.js `^22.18.0` o `>=24.12.0` (según `sistemaTutorias/package.json`).
+- npm.
+- Un proyecto de Supabase con Auth configurado para usar la aplicación. La base local descrita por `sistemaTutorias/supabase/config.toml` requiere Docker y Supabase CLI solo si se desea levantar el stack local.
 
-El objetivo de **Sistema de Tutorías ProA** es desarrollar una plataforma web que facilite la organización y gestión de tutorías dentro de una institución educativa.
-
-La aplicación busca centralizar diferentes herramientas en una misma plataforma, permitiendo a los usuarios consultar cursos, acceder a reportes, administrar configuraciones y utilizar diferentes funciones relacionadas con las tutorías.
-
-###  Objetivos específicos
-
--  Crear un sistema de inicio de sesión.
--  Permitir el registro de usuarios.
--  Incorporar recuperación de cuenta.
--  Verificar códigos de recuperación.
--  Consultar cursos y docentes.
--  Mostrar reportes.
--  Administrar configuraciones.
--  Implementar navegación entre páginas.
--  Crear una interfaz adaptable a diferentes dispositivos.
--  Aplicar conocimientos de desarrollo web y Vue.js.
-
-
-
-###  Credenciales de prueba
+## Estructura
 
 ```text
- Correo:
-admin@proa.com
-Contraseña:
-123456
+.
+├── README.md
+├── package.json                 # Dependencia raíz; la aplicación está en sistemaTutorias/
+└── sistemaTutorias/
+    ├── index.html
+    ├── package.json              # Scripts y dependencias de la aplicación
+    ├── vite.config.js
+    ├── src/
+    │   ├── main.js               # Inicio de Vue y preferencias iniciales
+    │   ├── App.vue
+    │   ├── router/index.js        # Rutas y control básico de sesión
+    │   ├── lib/supabase.js        # Cliente Supabase desde variables de entorno
+    │   ├── components/            # Componentes reutilizables
+    │   ├── assets/                # Estilos e imágenes
+    │   └── *.vue                  # Vistas de la aplicación
+    └── supabase/
+        ├── config.toml            # Configuración para Supabase local
+        └── functions/help-chat/   # Función Edge para consultas de ayuda
 ```
-## Personas desarrolladoras del proyecto
 
-<table>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/meteoro-sys">
-        <img src="https://github.com/meteoro-sys.png" width="115px;" alt="Perfil"/><br>
-        <sub><b>Maximo Sandoval</b></sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/julifunes2010-bit">
-        <img src="https://github.com/julifunes2010-bit.png" width="115px;" alt="Perfil"/><br>
-        <sub><b>Julian Funes</b></sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/yairLozano">
-        <img src="https://github.com/yairLozano.png" width="115px;" alt="Perfil"/><br>
-        <sub><b>Yair Lozano</b></sub>
-      </a>
-  </tr>
-</table>
+## Instalación y ejecución
 
-## Profesor
+Los comandos de la aplicación se ejecutan desde `sistemaTutorias/`:
 
-<table>
-<td align="center">
-      <a href="https://github.com/luis-siccardi">
-        <img src="https://github.com/Luis-Siccardi.png" width="115px;" alt="Perfil"/><br>
-        <sub><b>Luis Siccardi</b></sub>
-      </a>
-  </tr>
-</table>
+```sh
+cd sistemaTutorias
+npm install
+```
 
+Creá `sistemaTutorias/.env.local` con las credenciales públicas de tu proyecto Supabase:
 
-![🎓 TUTORÍAS PROA](https://capsule-render.vercel.app/api?type=waving&color=0:111827,35:312E81,65:6366F1,100:A5B4FC&height=230&section=header&text=%20EN%20PROCESO%20&fontSize=55&fontColor=FFFFFF&fontAlignY=40&animation=fadeIn)
+```dotenv
+VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=TU_CLAVE_PUBLISHABLE
+```
 
+La aplicación espera exactamente esos dos nombres. La clave publishable (o la clave `anon` heredada) puede usarse en el cliente si las tablas y políticas están configuradas de forma segura. **No pongas claves `service_role`, secret keys ni otros secretos en variables `VITE_`**, porque Vite las incluye en el código que recibe el navegador. `.env.local` está excluido del control de versiones.
+
+Iniciá el servidor de desarrollo:
+
+```sh
+npm run dev
+```
+
+Vite muestra en la terminal la dirección local, normalmente `http://localhost:5173`. Para compilar y servir la versión de producción localmente:
+
+```sh
+npm run build
+npm run preview
+```
+
+## Pantallas y rutas
+
+| Ruta | Pantalla | Descripción |
+| --- | --- | --- |
+| `/` | Inicio de sesión | Acceso con correo y contraseña de Supabase Auth. |
+| `/register` | Registro | Alta con correo `@escuelasproa.edu.ar` y contraseña de al menos 8 caracteres. |
+| `/recuperar` | Recuperación | Solicita un enlace de recuperación y permite actualizar la contraseña desde el enlace recibido. |
+| `/home` | Inicio | Resumen y acceso a las herramientas principales. |
+| `/nueva-citacion` | Nueva citación | Formulario para crear una citación de tutoría. |
+| `/mis-citaciones` | Mis citaciones | Lista, filtra y elimina las citaciones guardadas en este navegador. |
+| `/cursos` | Cursos | Catálogo de ejemplo con búsqueda, filtros y orden. Los datos actuales están definidos en el componente, no se cargan de Supabase. |
+| `/reportes` | Reportes | Vista de reportes del sistema. |
+| `/setting` | Configuración | Preferencias, perfil y cierre de sesión. |
+
+Las rutas privadas requieren una sesión de Supabase; `/`, `/register` y `/recuperar` son públicas. Este control de navegación mejora la experiencia, pero no reemplaza las políticas de seguridad de la base de datos (RLS).
+
+## Datos y comportamiento actual
+
+- Supabase Auth administra las cuentas y sesiones. El registro exige correo institucional y contraseña de al menos 8 caracteres; según la configuración de Auth, puede ser necesario confirmar el correo antes de entrar.
+- Las citaciones, el perfil, el tema visual y la preferencia de notificaciones se conservan en `localStorage` del navegador. No se sincronizan entre dispositivos ni entre navegadores, y borrar los datos del sitio los elimina.
+- La lista de cursos contiene actualmente datos de ejemplo locales.
+- No hay migraciones SQL ni esquema de tablas versionado en `sistemaTutorias/supabase/` en este repositorio. Para compartir datos entre usuarios, el esquema, permisos y políticas RLS deben configurarse en Supabase.
+- `src/main.js` limpia claves antiguas del prototipo (`sistemaTutoriasUsers` y `sistemaTutoriasSession`) para no conservar el almacenamiento de contraseñas local del prototipo.
+
+## Chat de ayuda (opcional)
+
+El componente `src/components/HelpChat.vue` invoca la Edge Function `help-chat`. La función valida el token de Supabase y remite la consulta por correo con Resend; requiere que la función esté desplegada y configurada. Las instrucciones específicas están en [`sistemaTutorias/supabase/functions/README.md`](sistemaTutorias/supabase/functions/README.md). Para pruebas locales, la plantilla de variables está en `sistemaTutorias/supabase/functions/.env.example`; configurá sus valores en un archivo local sin publicarlos.
+
+La configuración local declara `verify_jwt = true` para `help-chat`. En un proyecto remoto también hay que configurar los secretos de la función (`RESEND_API_KEY` y `HELP_CHAT_FROM_EMAIL`) y un remitente permitido/verificado por Resend. La clave de Resend nunca debe estar en el frontend.
+
+## Supabase local (opcional)
+
+El archivo `sistemaTutorias/supabase/config.toml` contiene la configuración de Supabase CLI y el proyecto local. Con Docker y Supabase CLI instalados, desde `sistemaTutorias/`:
+
+```sh
+supabase start
+```
+
+Usá las URL y claves locales que informa la CLI para configurar `.env.local`. Para detener los servicios:
+
+```sh
+supabase stop
+```
+
+La autenticación por correo en local usa el servidor de correo de pruebas de Supabase; los mensajes se consultan en su interfaz local. Esta configuración no crea las tablas para citaciones ni migra datos, porque el repositorio no incluye esas migraciones.
+
+## Desarrollo
+
+- Componentes y vistas Vue: `sistemaTutorias/src/`.
+- Rutas: `sistemaTutorias/src/router/index.js`.
+- Cliente y configuración de Supabase: `sistemaTutorias/src/lib/supabase.js` y variables locales.
+- Estilos generales: `sistemaTutorias/src/assets/`.
+- Funciones Edge: `sistemaTutorias/supabase/functions/`.
+- Formateo del proyecto: no se declara actualmente un script de lint o pruebas en `sistemaTutorias/package.json`.
+
+## Colaboradores
+
+- Maximo Sandoval — [GitHub](https://github.com/meteoro-sys)
+- Julian Funes — [GitHub](https://github.com/julifunes2010-bit)
+- Yair Lozano — [GitHub](https://github.com/yairLozano)
+- Profesor: Luis Siccardi — [GitHub](https://github.com/luis-siccardi)
