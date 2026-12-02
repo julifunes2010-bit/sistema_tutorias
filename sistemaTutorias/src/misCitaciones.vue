@@ -53,61 +53,85 @@
         </div>
       </header>
 
-      <!-- Las citaciones aparecen solamente cuando existen -->
-      <section v-if="citaciones.length > 0" class="citaciones">
-        <article v-for="(citacion, index) in citaciones" :key="index" class="citacion-card" :class="{ realizada: citacion.estado === 'realizada' }">
-          <div class="card-icon">◷</div>
+      <p v-if="mensajeError" class="save-error" role="alert">{{ mensajeError }}</p>
 
-          <div class="datos">
-            <div class="dato-principal">
-              <h2>{{ citacion.materia }}</h2>
-              <span>{{ citacion.ano }}</span>
-              <span class="estado" :class="citacion.estado === 'realizada' ? 'estado-realizada' : 'estado-pendiente'">
-                {{ citacion.estado === "realizada" ? "Realizada" : "Pendiente" }}
-              </span>
-            </div>
+      <div class="citaciones-layout">
+        <section class="citaciones" aria-labelledby="pendientes-title">
+          <header class="section-title">
+            <h2 id="pendientes-title">Pendientes</h2>
+            <span>{{ pendientes.length }}</span>
+          </header>
 
-            <div class="detalle">
-              <div>
-                <small>Docente</small>
-                <strong>{{ citacion.docente }}</strong>
+          <article
+            v-for="(citacion, index) in pendientes"
+            :key="`${citacion.fecha}-${citacion.hora}-${citacion.materia}-${index}`"
+            class="citacion-card"
+          >
+            <div class="card-icon">◷</div>
+            <div class="datos">
+              <div class="dato-principal">
+                <h2>{{ citacion.materia }}</h2>
+                <span>{{ citacion.ano }}</span>
+                <span class="estado estado-pendiente">Pendiente</span>
               </div>
-
-              <div>
-                <small>Día de la tutoría</small>
-                <strong>{{ formatearFecha(citacion.fecha) }}</strong>
+              <div class="detalle">
+                <div><small>Estudiante</small><strong>{{ citacion.estudiante || "Sin asignar" }}</strong></div>
+                <div><small>Docente</small><strong>{{ citacion.docente }}</strong></div>
+                <div><small>Día de la tutoría</small><strong>{{ formatearFecha(citacion.fecha) }}</strong></div>
+                <div><small>Horario</small><strong>{{ citacion.hora }} hs</strong></div>
               </div>
-
-              <div>
-                <small>Horario</small>
-                <strong>{{ citacion.hora }} hs</strong>
+              <div class="card-actions">
+                <button type="button" class="btn-realizada" @click="cambiarEstado(citacion, 'realizada')">
+                  ✓ Marcar como realizada
+                </button>
               </div>
             </div>
+          </article>
 
-            <div class="card-actions">
-              <button
-                type="button"
-                class="btn-realizada"
-                :class="{ 'btn-pendiente': citacion.estado === 'realizada' }"
-                @click="alternarEstado(index)"
-              >
-                {{ citacion.estado === "realizada" ? "↶ Volver a pendiente" : "✓ Marcar como realizada" }}
-              </button>
+          <p v-if="pendientes.length === 0" class="empty-state">
+            No hay tutorías pendientes. <router-link to="/nueva-citacion">Crear una citación</router-link>.
+          </p>
+        </section>
+
+        <aside class="history-panel" aria-labelledby="historial-title">
+          <header class="history-header">
+            <div>
+              <h2 id="historial-title">Historial</h2>
+              <p>Tutorías realizadas</p>
             </div>
-          </div>
-        </article>
-      </section>
-      <p v-else class="empty-state">Todavía no hay citaciones. <router-link to="/nueva-citacion">Crear una citación</router-link>.</p>
+            <span class="history-count">{{ realizadas.length }}</span>
+          </header>
+
+          <ul v-if="realizadas.length" class="history-list">
+            <li v-for="(citacion, index) in realizadas" :key="`${citacion.fecha}-${citacion.hora}-${citacion.materia}-${index}`" class="history-item">
+              <div class="history-mark" aria-hidden="true">✓</div>
+              <div class="history-details">
+                <strong>{{ citacion.materia }}</strong>
+                <span>{{ citacion.estudiante || "Sin estudiante asignado" }}</span>
+                <small>{{ citacion.ano }} · {{ formatearFecha(citacion.fecha) }} · {{ citacion.hora }} hs</small>
+              </div>
+              <button type="button" class="restore-button" :aria-label="`Devolver ${citacion.materia} a pendientes`" title="Devolver a pendientes" @click="cambiarEstado(citacion, 'pendiente')">↶</button>
+            </li>
+          </ul>
+          <p v-else class="history-empty">Todavía no hay tutorías realizadas.</p>
+        </aside>
+      </div>
     </main>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue"
+import { computed, ref, onMounted } from "vue"
 import { supabase } from "./lib/supabase.js"
 import { readUserJson, writeUserJson } from "./lib/userStorage.js"
 
 const citaciones = ref([])
+const mensajeError = ref("")
+const pendientes = computed(() => citaciones.value.filter(citacion => citacion.estado !== "realizada"))
+const realizadas = computed(() => citaciones.value
+  .filter(citacion => citacion.estado === "realizada")
+  .slice()
+  .sort((a, b) => `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`)))
 let userId = ""
 
 async function cargarCitaciones() {
@@ -122,16 +146,18 @@ async function cargarCitaciones() {
   }))
 }
 
-function alternarEstado(index) {
-  citaciones.value[index].estado = citaciones.value[index].estado === "realizada"
-    ? "pendiente"
-    : "realizada"
+function cambiarEstado(citacion, estado) {
+  const index = citaciones.value.indexOf(citacion)
+  if (index === -1) return
+  const estadoAnterior = citacion.estado
+  citaciones.value[index] = { ...citacion, estado }
+  mensajeError.value = ""
   try {
     if (!userId) throw new Error("No hay una cuenta activa.")
     writeUserJson(userId, "citaciones", citaciones.value)
   } catch {
-    // Revierte la marca visual si el almacenamiento no pudo actualizarse.
-    citaciones.value[index].estado = citaciones.value[index].estado === "realizada" ? "pendiente" : "realizada"
+    citaciones.value[index] = { ...citaciones.value[index], estado: estadoAnterior }
+    mensajeError.value = "No se pudo actualizar la tutoría. Revisá el espacio disponible en el navegador e intentá de nuevo."
   }
 }
 
@@ -305,7 +331,154 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 15px;
-  max-width: 900px;
+  min-width: 0;
+}
+
+.citaciones-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: start;
+  gap: 22px;
+}
+
+.section-title,
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-title {
+  margin-bottom: 2px;
+}
+
+.section-title h2,
+.history-header h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.section-title > span,
+.history-count {
+  display: inline-grid;
+  min-width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #eef0ff;
+  color: #4352c7;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.history-panel {
+  position: sticky;
+  top: 22px;
+  overflow: hidden;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.history-header {
+  padding: 16px;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.history-header p {
+  margin: 4px 0 0;
+  color: #777;
+  font-size: 12px;
+}
+
+.history-list {
+  display: flex;
+  max-height: 55vh;
+  flex-direction: column;
+  gap: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f0f0f2;
+}
+
+.history-mark {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #def5e7;
+  color: #237344;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history-details {
+  min-width: 0;
+}
+
+.history-details strong,
+.history-details span,
+.history-details small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-details strong {
+  font-size: 13px;
+}
+
+.history-details span,
+.history-details small {
+  margin-top: 3px;
+  color: #777;
+  font-size: 11px;
+}
+
+.restore-button {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #687083;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.restore-button:hover {
+  background: #f1f2f7;
+  color: #4352c7;
+}
+
+.history-empty {
+  margin: 0;
+  padding: 16px;
+  color: #777;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.save-error {
+  margin: 0 0 15px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #a3332a;
+  font-size: 13px;
 }
 
 .citacion-card {
@@ -459,6 +632,18 @@ onMounted(() => {
   .detalle {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .citaciones-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .history-panel {
+    position: static;
+  }
+
+  .history-list {
+    max-height: 260px;
   }
 }
 

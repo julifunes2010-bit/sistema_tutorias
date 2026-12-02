@@ -76,13 +76,22 @@
               <label for="materia">Materia</label>
               <select id="materia" v-model="materia" required>
                 <option value="" disabled>Seleccioná la materia</option>
-                <option>Programación</option>
-                <option>Matemática</option>
-                <option>Lengua</option>
-                <option>Inglés</option>
-                <option>Física</option>
+                <option v-for="opcion in materiasDisponibles" :key="opcion" :value="opcion">{{ opcion }}</option>
               </select>
             </div>
+
+            <div class="campo">
+              <label for="estudiante">Estudiante</label>
+              <select id="estudiante" v-model="estudiante" required>
+                <option value="" disabled>{{ ano ? "Seleccioná un estudiante" : "Primero seleccioná el curso" }}</option>
+                <option v-for="nombre in estudiantesDisponibles" :key="nombre" :value="nombre">{{ nombre }}</option>
+              </select>
+              <small class="campo-ayuda">{{ ano ? `Nombres ficticios elegidos al azar para ${ano}.` : "Elegí un curso para cargar sus estudiantes." }}</small>
+            </div>
+
+            <button class="btn-cambiar-nombres" type="button" :disabled="!ano" @click="cambiarNombresEstudiantes">
+              ↻ Cambiar opciones de estudiantes
+            </button>
 
             <div class="campo campo-completo">
               <label for="docente">Docente</label>
@@ -139,7 +148,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { supabase } from "./lib/supabase.js"
 import { readUserJson, writeUserJson } from "./lib/userStorage.js"
@@ -148,11 +157,29 @@ const router = useRouter()
 
 const ano = ref("")
 const materia = ref("")
+const estudiante = ref("")
 const fecha = ref("")
 const hora = ref("")
 const mensaje = ref("")
-const docenteActual = ref("")
 const anosDisponibles = ["1° Año", "2° Año", "3° Año", "4° Año", "5° Año", "6° Año"]
+const materiasDisponibles = ["Programación", "Matemática", "Lengua", "Inglés", "Física"]
+// Cambiar estos valores por los nombres reales cuando la institución comparta la asignación.
+const docentesPorMateria = {
+  Programación: "Docente de Programación",
+  Matemática: "Docente de Matemática",
+  Lengua: "Docente de Lengua",
+  Inglés: "Docente de Inglés",
+  Física: "Docente de Física"
+}
+const nombresPorCurso = {
+  "1° Año": ["Sofía", "Mateo", "Valentina", "Benjamín"],
+  "2° Año": ["Martina", "Joaquín", "Camila", "Thiago"],
+  "3° Año": ["Emilia", "Tomás", "Lucía", "Bautista"],
+  "4° Año": ["Renata", "Franco", "Mora", "Lautaro"],
+  "5° Año": ["Catalina", "Bruno", "Olivia", "Dante"],
+  "6° Año": ["Abril", "Felipe", "Micaela", "Santino"]
+}
+const apellidos = ["García", "López", "Martínez", "González", "Pérez", "Rodríguez", "Sosa", "Romero", "Díaz", "Torres", "Álvarez", "Ruiz", "Acosta", "Benítez", "Medina", "Herrera", "Suárez", "Aguirre", "Molina", "Castro"]
 const horariosDisponibles = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
   "11:00", "11:30", "12:00", "12:30", "13:00", "13:30",
@@ -168,68 +195,93 @@ const fechaFormateada = computed(() => {
     .format(new Date(`${fecha.value}T00:00:00`))
 })
 
-function nombreDelUsuario(user) {
-  const meta = user?.user_metadata || {}
-  const nombre = meta.profile_nombre || meta.full_name || user?.email?.split("@")[0] || "Docente"
-  return [nombre, meta.profile_apellido].filter(Boolean).join(" ")
+const docenteActual = computed(() => docentesPorMateria[materia.value] || "")
+const estudiantesDisponibles = ref([])
+
+function generarEstudiantes(curso, cantidad = 10) {
+  const nombres = nombresPorCurso[curso] || []
+  const candidatos = nombres.flatMap(nombre => apellidos.map(apellido => `${nombre} ${apellido}`))
+  for (let indice = candidatos.length - 1; indice > 0; indice -= 1) {
+    const aleatorio = Math.floor(Math.random() * (indice + 1))
+    const temporal = candidatos[indice]
+    candidatos[indice] = candidatos[aleatorio]
+    candidatos[aleatorio] = temporal
+  }
+  return candidatos.slice(0, cantidad)
 }
 
-onMounted(async () => {
-  const { data, error } = await supabase.auth.getUser()
-  if (!error && data.user) docenteActual.value = nombreDelUsuario(data.user)
+watch(ano, curso => {
+  estudiante.value = ""
+  estudiantesDisponibles.value = generarEstudiantes(curso)
 })
 
+function cambiarNombresEstudiantes() {
+  estudiante.value = ""
+  estudiantesDisponibles.value = generarEstudiantes(ano.value)
+}
+
 async function crearCitacion() {
-  if (!anosDisponibles.includes(ano.value)) {
-    mensaje.value = "Seleccioná un año válido, del 1° al 6° Año."
-    return
-  }
-
-  if (!horariosDisponibles.includes(hora.value)) {
-    mensaje.value = "Seleccioná un horario válido, disponible entre las 08:00 y las 18:00."
-    return
-  }
-
-  const nuevaCitacion = {
-    ano: ano.value,
-    materia: materia.value,
-    docente: nombreDelUsuario(auth.user),
-    fecha: fecha.value,
-    hora: hora.value
-  }
-
-  const { data: auth, error: authError } = await supabase.auth.getUser()
-  if (authError || !auth.user) {
-    mensaje.value = "Tu sesión venció. Iniciá sesión de nuevo para crear una citación."
-    return
-  }
-
-  let citaciones = []
+  mensaje.value = ""
   try {
+    if (!anosDisponibles.includes(ano.value)) {
+      mensaje.value = "Seleccioná un año válido, del 1° al 6° Año."
+      return
+    }
+
+    if (!materiasDisponibles.includes(materia.value)) {
+      mensaje.value = "Seleccioná una materia."
+      return
+    }
+
+    if (!estudiantesDisponibles.value.includes(estudiante.value)) {
+      mensaje.value = "Seleccioná un estudiante de la lista."
+      return
+    }
+
+    if (!fecha.value || fecha.value < fechaMinima) {
+      mensaje.value = "Elegí una fecha de hoy en adelante."
+      return
+    }
+
+    if (!horariosDisponibles.includes(hora.value)) {
+      mensaje.value = "Seleccioná un horario entre las 08:00 y las 18:00, en intervalos de 30 minutos."
+      return
+    }
+
+    const { data: auth, error: authError } = await supabase.auth.getUser()
+    if (authError || !auth.user) {
+      mensaje.value = "Tu sesión venció. Iniciá sesión de nuevo para crear una citación."
+      return
+    }
+
     const guardadas = readUserJson(auth.user.id, "citaciones", [])
-    citaciones = Array.isArray(guardadas) ? guardadas : []
-  } catch {
-    // Si el almacenamiento quedó corrupto, se informa y se evita descartar o pisar datos en silencio.
-    mensaje.value = "No se pudieron leer las citaciones guardadas. Revisá el almacenamiento de este navegador."
-    return
-  }
+    const citaciones = Array.isArray(guardadas) ? guardadas : []
 
-  const horarioOcupado = citaciones.some(citacion => citacion.fecha === fecha.value && citacion.hora === hora.value)
-  if (horarioOcupado) {
-    mensaje.value = "Ya existe una tutoría agendada para esa fecha y horario. Elegí otro momento."
-    return
-  }
+    const horarioOcupado = citaciones.some(citacion => citacion.fecha === fecha.value && citacion.hora === hora.value)
+    if (horarioOcupado) {
+      mensaje.value = "Ya tenés una tutoría agendada para esa fecha y horario. Elegí otro momento."
+      return
+    }
 
-  citaciones.push(nuevaCitacion)
-  try {
+    const nuevaCitacion = {
+      ano: ano.value,
+      materia: materia.value,
+      estudiante: estudiante.value,
+      docente: docenteActual.value,
+      fecha: fecha.value,
+      hora: hora.value,
+      estado: "pendiente"
+    }
+
+    citaciones.push(nuevaCitacion)
     writeUserJson(auth.user.id, "citaciones", citaciones)
-  } catch {
-    // El formulario permanece visible si el navegador no permite guardar.
-    mensaje.value = "No se pudo guardar la citación en este navegador."
-    return
-  }
 
-  router.push("/mis-citaciones")
+    await router.push("/mis-citaciones")
+  } catch (error) {
+    mensaje.value = error?.message?.includes("QuotaExceededError")
+      ? "No hay espacio disponible en el navegador para guardar la citación."
+      : "No se pudo guardar la citación. Revisá tu conexión y volvé a intentarlo."
+  }
 }
 
 function cancelar() {
@@ -498,6 +550,24 @@ input:focus {
   color: #7b8190;
   font-size: 12px;
   line-height: 1.4;
+}
+
+.btn-cambiar-nombres {
+  align-self: start;
+  justify-self: start;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #dfe1e7;
+  border-radius: 8px;
+  background: #fff;
+  color: #4b5275;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-cambiar-nombres:hover {
+  border-color: #4f5bd5;
+  color: #4352c7;
 }
 
 .horario-resumen {
