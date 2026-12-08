@@ -29,10 +29,10 @@
           <span class="icon">▣</span>
           <span>Mis citaciones</span>
         </router-link>
-        <router-link to="/cursos" class="menu-item">
+        <RoleCourseLink>
           <span class="icon">▤</span>
           <span>Cursos</span>
-        </router-link>
+        </RoleCourseLink>
         <router-link to="/reportes" class="menu-item">
           <span class="icon">▥</span>
           <span>Reportes</span>
@@ -179,10 +179,12 @@
 
 
 <script>
+import RoleCourseLink from "./components/RoleCourseLink.vue"
 
 export default {
 
   name: "Reports",
+  components: { RoleCourseLink },
 
   methods: {
 

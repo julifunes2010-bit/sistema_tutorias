@@ -27,10 +27,10 @@
           <span>Mis citaciones</span>
         </router-link>
 
-        <router-link to="/cursos" class="menu-item">
+        <RoleCourseLink>
           <span class="icon">▤</span>
           <span>Cursos</span>
-        </router-link>
+        </RoleCourseLink>
 
         <router-link to="/reportes" class="menu-item">
           <span class="icon">▥</span>
@@ -96,8 +96,8 @@
         <aside class="history-panel" aria-labelledby="historial-title">
           <header class="history-header">
             <div>
-              <h2 id="historial-title">Historial</h2>
-              <p>Tutorías realizadas</p>
+              <h2 id="historial-title" style="color: blue;">Historial</h2>
+              <p style="color: blue;">Tutorías realizadas</p>
             </div>
             <span class="history-count">{{ realizadas.length }}</span>
           </header>
@@ -106,9 +106,9 @@
             <li v-for="(citacion, index) in realizadas" :key="`${citacion.fecha}-${citacion.hora}-${citacion.materia}-${index}`" class="history-item">
               <div class="history-mark" aria-hidden="true">✓</div>
               <div class="history-details">
-                <strong>{{ citacion.materia }}</strong>
-                <span>{{ citacion.estudiante || "Sin estudiante asignado" }}</span>
-                <small>{{ citacion.ano }} · {{ formatearFecha(citacion.fecha) }} · {{ citacion.hora }} hs</small>
+                <strong style="color: red;">{{ citacion.materia }}</strong>
+                <span style="color: red">{{ citacion.estudiante || "Sin estudiante asignado" }}</span>
+                <small style="color: red;">{{ citacion.ano }} · {{ formatearFecha(citacion.fecha) }} · {{ citacion.hora }} hs</small>
               </div>
               <button type="button" class="restore-button" :aria-label="`Devolver ${citacion.materia} a pendientes`" title="Devolver a pendientes" @click="cambiarEstado(citacion, 'pendiente')">↶</button>
             </li>
@@ -124,6 +124,7 @@
 import { computed, ref, onMounted } from "vue"
 import { supabase } from "./lib/supabase.js"
 import { readUserJson, writeUserJson } from "./lib/userStorage.js"
+import RoleCourseLink from "./components/RoleCourseLink.vue"
 
 const citaciones = ref([])
 const mensajeError = ref("")
@@ -356,6 +357,8 @@ onMounted(() => {
 .history-header h2 {
   margin: 0;
   font-size: 17px;
+  color: blue;
+
 }
 
 .section-title > span,
@@ -366,7 +369,7 @@ onMounted(() => {
   place-items: center;
   padding: 0 7px;
   border-radius: 999px;
-  background: #eef0ff;
+  background: rgb(59, 64, 108);
   color: #4352c7;
   font-size: 12px;
   font-weight: 700;

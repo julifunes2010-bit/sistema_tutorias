@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "role:set": "node --env-file=.env.local scripts/asignar-rol.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

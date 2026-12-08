@@ -34,10 +34,10 @@
           <span>Mis citaciones</span>
         </router-link>
 
-        <router-link to="/cursos" class="menu-item">
+        <RoleCourseLink>
           <span class="icon">▤</span>
           <span>Cursos</span>
-        </router-link>
+        </RoleCourseLink>
 
         <router-link to="/reportes" class="menu-item">
           <span class="icon">▥</span>
@@ -67,6 +67,8 @@
         <ProfileEditor @saved="actualizarPerfil" />
 
       </header>
+
+      <p v-if="mensajeAcceso" class="role-warning" role="status">{{ mensajeAcceso }}</p>
 
       <!-- BIENVENIDA -->
       <section class="welcome">
@@ -147,19 +149,23 @@
 <script>
 import { useRouter } from "vue-router"
 import ProfileEditor from "./components/ProfileEditor.vue"
+import RoleCourseLink from "./components/RoleCourseLink.vue"
 import { supabase } from "./lib/supabase.js"
 import { readUserJson } from "./lib/userStorage.js"
 
 export default {
   name: "Home",
   // En Inicio se registra el acceso al editor; no se monta en las demás pantallas.
-  components: { ProfileEditor },
+  components: { ProfileEditor, RoleCourseLink },
 
   data() {
-    return { perfilNombre: "Docente", userId: "" }
+    return { perfilNombre: "Docente", userId: "", mensajeAcceso: "" }
   },
 
   async mounted() {
+    if (this.$route.query.accesoDenegado === "cursos") {
+      this.mensajeAcceso = "Tu rol de profesor no tiene acceso a la sección Cursos."
+    }
     const { data, error } = await supabase.auth.getUser()
     if (error || !data.user) return
     this.userId = data.user.id
@@ -310,6 +316,16 @@ export default {
   width: calc(100% - 250px);
   margin-left: 250px;
   padding: 30px 40px 50px;
+}
+
+.role-warning {
+  margin: 0 0 20px;
+  padding: 12px 15px;
+  border: 1px solid #f0d48a;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #765800;
+  font-size: 14px;
 }
 
 .header {

@@ -27,10 +27,10 @@
           <span>Mis citaciones</span>
         </router-link>
 
-        <router-link to="/cursos" class="menu-item">
+        <RoleCourseLink>
           <span class="icon">▤</span>
           <span>Cursos</span>
-        </router-link>
+        </RoleCourseLink>
 
         <router-link to="/reportes" class="menu-item">
           <span class="icon">▥</span>
@@ -152,6 +152,7 @@ import { computed, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { supabase } from "./lib/supabase.js"
 import { readUserJson, writeUserJson } from "./lib/userStorage.js"
+import RoleCourseLink from "./components/RoleCourseLink.vue"
 
 const router = useRouter()
 
@@ -161,23 +162,39 @@ const estudiante = ref("")
 const fecha = ref("")
 const hora = ref("")
 const mensaje = ref("")
-const anosDisponibles = ["1° Año", "2° Año", "3° Año", "4° Año", "5° Año", "6° Año"]
-const materiasDisponibles = ["Programación", "Matemática", "Lengua", "Inglés", "Física"]
-// Cambiar estos valores por los nombres reales cuando la institución comparta la asignación.
+const anosDisponibles = ["1° Año", "2° Año", "3° Año", "4° Año"]
+const materiasDisponibles = [
+  "Física",
+  "Historia",
+  "Psicología",
+  "Matemática",
+  "Lengua y Literatura",
+  "T.I.A. e Inglés",
+  "Geografía",
+  "Educación Física",
+  "Biología",
+  "Química",
+  "Ciudadanía y Participación"
+]
+// Los tres últimos docentes son nombres ficticios de ejemplo.
 const docentesPorMateria = {
-  Programación: "Docente de Programación",
-  Matemática: "Docente de Matemática",
-  Lengua: "Docente de Lengua",
-  Inglés: "Docente de Inglés",
-  Física: "Docente de Física"
+  Física: "Julián David Osurak",
+  Historia: "María Celeste Ruiz",
+  Psicología: "Sergio Andrés Alepuz",
+  Matemática: "Alejandro Javier Calveyra",
+  "Lengua y Literatura": "María Micaela Sacchi",
+  "T.I.A. e Inglés": "Cecilia Laura Villaverde",
+  Geografía: "Marisa del Carmen Agüero",
+  "Educación Física": "Marianela Bianculli",
+  Biología: "Camila Sosa",
+  Química: "Nicolás Pereyra",
+  "Ciudadanía y Participación": "Luciana Ferreyra"
 }
 const nombresPorCurso = {
   "1° Año": ["Sofía", "Mateo", "Valentina", "Benjamín"],
   "2° Año": ["Martina", "Joaquín", "Camila", "Thiago"],
   "3° Año": ["Emilia", "Tomás", "Lucía", "Bautista"],
-  "4° Año": ["Renata", "Franco", "Mora", "Lautaro"],
-  "5° Año": ["Catalina", "Bruno", "Olivia", "Dante"],
-  "6° Año": ["Abril", "Felipe", "Micaela", "Santino"]
+  "4° Año": ["Renata", "Franco", "Mora", "Lautaro"]
 }
 const apellidos = ["García", "López", "Martínez", "González", "Pérez", "Rodríguez", "Sosa", "Romero", "Díaz", "Torres", "Álvarez", "Ruiz", "Acosta", "Benítez", "Medina", "Herrera", "Suárez", "Aguirre", "Molina", "Castro"]
 const horariosDisponibles = [
@@ -224,7 +241,7 @@ async function crearCitacion() {
   mensaje.value = ""
   try {
     if (!anosDisponibles.includes(ano.value)) {
-      mensaje.value = "Seleccioná un año válido, del 1° al 6° Año."
+      mensaje.value = "Seleccioná un curso válido, del 1° al 4° Año."
       return
     }
 

@@ -30,10 +30,10 @@
           <span>Mis citaciones</span>
         </router-link>
 
-        <router-link to="/cursos" class="menu-item active">
+        <RoleCourseLink active>
           <span class="menu-icon">▤</span>
           <span>Cursos</span>
-        </router-link>
+        </RoleCourseLink>
 
         <router-link to="/reportes" class="menu-item">
           <span class="menu-icon">▥</span>
@@ -158,8 +158,11 @@
 </template>
 
 <script>
+import RoleCourseLink from "./components/RoleCourseLink.vue"
+
 export default {
   name: "Cursos",
+  components: { RoleCourseLink },
 
   data() {
     return {
@@ -168,10 +171,10 @@ export default {
       busqueda: "",
       ordenSeleccionado: "curso",
       cursos: [
-        { id: 1, nombre: "5to Programación", ano: "2026", turno: "Mañana", docente: "Docente 1", contacto: "3548 32-0643" },
-        { id: 2, nombre: "5to Programación", ano: "2026", turno: "Tarde", docente: "Docente 2", contacto: "3548 32-0643" },
-        { id: 3, nombre: "4to Programación", ano: "2026", turno: "Mañana", docente: "Docente 3", contacto: "3548 32-0643" },
-        { id: 4, nombre: "3ro Programación", ano: "2026", turno: "Tarde", docente: "Docente 4", contacto: "3548 32-0643" }
+        { id: 1, nombre: "1ro", ano: "2026", turno: "Mañana", docente: "Docente 1", contacto: "3548 32-0643" },
+        { id: 2, nombre: "2do", ano: "2026", turno: "Tarde", docente: "Docente 2", contacto: "3548 32-0643" },
+        { id: 3, nombre: "3ro", ano: "2026", turno: "Mañana", docente: "Docente 3", contacto: "3548 32-0643" },
+        { id: 4, nombre: "4to", ano: "2026", turno: "Mañana", docente: "Docente 4", contacto: "3548 32-0643" }
       ]
     }
   },

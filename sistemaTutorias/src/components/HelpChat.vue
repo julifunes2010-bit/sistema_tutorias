@@ -27,7 +27,7 @@
                   <a v-if="action.url" :href="action.url" target="_blank" rel="noopener noreferrer">
                     {{ action.label }} ↗
                   </a>
-                  <button v-else type="button" :disabled="enviando" @click="ejecutarAccion(action)">
+                  <button v-else-if="action.path !== '/cursos' || roleCanAccessCourses(rolActivo)" type="button" :disabled="enviando" @click="ejecutarAccion(action)">
                     {{ action.label }}
                   </button>
                 </template>
@@ -93,6 +93,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { supabase } from "../lib/supabase.js"
+import { getRoleForUser, roleCanAccessCourses } from "../lib/roles.js"
 
 const router = useRouter()
 const sesionActiva = ref(false)
@@ -100,7 +101,8 @@ const abierto = ref(false)
 const mensaje = ref("")
 const enviando = ref(false)
 const listaMensajes = ref(null)
-const datosCuenta = ref({ correo: "", rolDeclarado: "" })
+const datosCuenta = ref({ correo: "", rolSolicitado: "" })
+const rolActivo = ref("profesor")
 let siguienteId = 1
 const mensajes = ref([
   {
@@ -135,7 +137,8 @@ onMounted(async () => {
       setTimeout(() => void cargarDatosCuenta(), 0)
     } else {
       abierto.value = false
-      datosCuenta.value = { correo: "", rolDeclarado: "" }
+      datosCuenta.value = { correo: "", rolSolicitado: "" }
+      rolActivo.value = "profesor"
     }
   })
   authSubscription = listener.subscription
@@ -147,15 +150,18 @@ async function cargarDatosCuenta() {
   try {
     const { data, error } = await supabase.auth.getUser()
     if (error || !data.user) {
-      datosCuenta.value = { correo: "", rolDeclarado: "" }
+      datosCuenta.value = { correo: "", rolSolicitado: "" }
+      rolActivo.value = "profesor"
       return
     }
     datosCuenta.value = {
       correo: data.user.email || "",
-      rolDeclarado: String(data.user.user_metadata?.requested_role || "")
+      rolSolicitado: String(data.user.user_metadata?.requested_role || "")
     }
+    rolActivo.value = getRoleForUser(data.user)
   } catch {
-    datosCuenta.value = { correo: "", rolDeclarado: "" }
+    datosCuenta.value = { correo: "", rolSolicitado: "" }
+    rolActivo.value = "profesor"
   }
 }
 
@@ -171,20 +177,23 @@ function obtenerRespuesta(texto) {
   const consulta = normalizarTexto(texto)
 
   if (/^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|hey)[!. ]*$/.test(consulta)) {
-    return "¡Hola! ¿En qué te puedo ayudar? Podés preguntarme cómo crear una tutoría, revisar tus citaciones, ver cursos o cambiar la configuración."
+    return "¡Hola! ¿En qué te puedo ayudar? Podés preguntarme cómo crear una tutoría, revisar tus citaciones o cambiar la configuración."
   }
   if (/^(ayuda|guia|guia rapida|como funciona|que hace cada cosa|opciones)[?.! ]*$/.test(consulta) || /\bnecesito ayuda\b|\bmostrar ayuda\b|\bguia del sistema\b/.test(consulta)) {
-    return "GUÍA RÁPIDA DEL SISTEMA\n\n• Inicio: resumen de tus tutorías próximas y actividad.\n• Nueva citación: creá una tutoría eligiendo año, materia, fecha y horario; después tocá “Crear citación”.\n• Mis citaciones: consultá tus citas y marcá si fueron realizadas o siguen pendientes.\n• Cursos: buscá cursos por nombre, docente o turno; también podés filtrar y ordenar.\n• Reportes: consultá el resumen de actividad disponible.\n• Configuración: cambiá el tema claro/oscuro y editá tu perfil.\n• Seguridad del correo: escribí “phishing” para ver cómo reconocer y reportar mensajes maliciosos.\n\nPara crear una tutoría, elegí un horario libre entre las 08:00 y las 18:00, en intervalos de 30 minutos. Podés preguntarme por cualquier sección para ver más detalle."
+    const accesoCursos = roleCanAccessCourses(rolActivo.value)
+      ? "• Cursos: buscá cursos por nombre, docente o turno; también podés filtrar y ordenar."
+      : "• Cursos: esta sección está disponible para los roles de director, preceptor, coordinador y secretario."
+    return `GUÍA RÁPIDA DEL SISTEMA\n\n• Inicio: resumen de tus tutorías próximas y actividad.\n• Nueva citación: creá una tutoría eligiendo curso, materia, estudiante, fecha y horario; después tocá “Crear citación”.\n• Mis citaciones: consultá tus citas y marcá si fueron realizadas o siguen pendientes.\n${accesoCursos}\n• Reportes: consultá el resumen de actividad disponible.\n• Configuración: cambiá el tema claro/oscuro y editá tu perfil.\n• Seguridad del correo: escribí “phishing” para ver cómo reconocer y reportar mensajes maliciosos.\n\nPara crear una tutoría, elegí un horario libre entre las 08:00 y las 18:00, en intervalos de 30 minutos. Podés preguntarme por cualquier sección para ver más detalle.`
   }
   if (/phishing|phising|malicios|malisios|correo sospechoso|correos sospechosos|email sospechoso|spam|suplantacion/.test(consulta)) {
     return "GUÍA PARA PREVENIR EL PHISHING\n\n1. Revisá la dirección completa del remitente: el nombre visible puede ser falso.\n2. Desconfiá de mensajes urgentes, premios inesperados o pedidos de claves, códigos, pagos o datos personales.\n3. No abras enlaces ni adjuntos inesperados. Para entrar a una cuenta, escribí su dirección habitual en el navegador o usá la app oficial.\n4. No compartas contraseñas ni códigos de verificación por correo. Activá la verificación en dos pasos.\n5. Si el mensaje te parece sospechoso, no respondas ni uses sus enlaces. Marcá “Reportar phishing” o “Reportar spam” desde tu servicio de correo y después eliminá el mensaje.\n\nSobre “no recibirlos”: ningún filtro garantiza bloquear todos los mensajes maliciosos. Este sistema de tutorías no administra tu bandeja ni puede impedir que lleguen. En Gmail podés reportar el correo como phishing o bloquear al remitente; los próximos mensajes de esa dirección irán a Spam."
   }
   if (/mis datos|datos de usuario|mi usuario|mi cuenta|mi perfil|mi correo|mi rol|que correo/.test(consulta)) {
     if (!datosCuenta.value.correo) return "No pude consultar los datos de tu cuenta ahora. Volvé a iniciar sesión e intentá de nuevo."
-    const rol = datosCuenta.value.rolDeclarado
-      ? `\nRol indicado al registrarte: ${datosCuenta.value.rolDeclarado}.`
-      : "\nNo figura un rol indicado al registrarte."
-    return `Estos son los datos de tu cuenta actual:\nCorreo: ${datosCuenta.value.correo}${rol}\n\nNo puedo ver tu contraseña ni los datos privados de otras personas.`
+    const solicitud = datosCuenta.value.rolSolicitado
+      ? `\nRol solicitado al registrarte: ${datosCuenta.value.rolSolicitado}.`
+      : ""
+    return `Estos son los datos de tu cuenta actual:\nCorreo: ${datosCuenta.value.correo}\nRol activo: ${rolActivo.value}${solicitud}\n\nNo puedo ver tu contraseña ni los datos privados de otras personas.`
   }
   if (/^(inicio|home|panel principal|resumen)[?.! ]*$/.test(consulta)) {
     return "“Inicio” es el panel principal: muestra un resumen de tus próximas tutorías, estudiantes citados y tutorías realizadas. Desde ahí también podés entrar rápidamente a crear una citación."
@@ -198,8 +207,12 @@ function obtenerRespuesta(texto) {
   if (/mis citaciones|ver citacion|estado|realizada|pendiente|cancelar|cambiar citacion/.test(consulta)) {
     return "En “Mis citaciones” podés revisar las tutorías y cambiar su estado entre pendiente y realizada. Si necesitás cancelar o modificar una cita, escribinos el detalle y el equipo podrá orientarte."
   }
-  if (/curso|materia|docente/.test(consulta)) {
+  if (/curso/.test(consulta)) {
+    if (!roleCanAccessCourses(rolActivo.value)) return "Tu rol activo es profesor y no tiene acceso a la sección Cursos."
     return "En “Cursos” podés buscar por curso, docente o turno, filtrar por año y ordenar los resultados. Si no encontrás una materia, contame cuál y la consulta le llegará al equipo."
+  }
+  if (/materia|docente/.test(consulta)) {
+    return "En “Nueva citación” podés elegir una materia; el sistema muestra el docente asignado."
   }
   if (/reporte|estadistica|informe/.test(consulta)) {
     return "La sección “Reportes” muestra el resumen de las tutorías registradas. Entrá desde el menú lateral para consultar la información disponible."
@@ -211,7 +224,8 @@ function obtenerRespuesta(texto) {
     return "En la pantalla de inicio elegí “¿Olvidaste tu contraseña?” y seguí los pasos para recuperarla con tu correo institucional."
   }
   if (/que podes hacer|que puedes hacer/.test(consulta)) {
-    return "Puedo orientarte con la creación de tutorías, tus citaciones, los cursos, los reportes, la configuración y el acceso."
+    const cursos = roleCanAccessCourses(rolActivo.value) ? "los cursos, " : ""
+    return `Puedo orientarte con la creación de tutorías, tus citaciones, ${cursos}los reportes, la configuración y el acceso.`
   }
 
   return "Todavía no tengo una respuesta automática para esa consulta. Voy a compartirla con el equipo de ayuda para que pueda orientarte."
@@ -241,7 +255,8 @@ function obtenerAcciones(texto) {
   if (/mis citaciones|ver citacion|estado|realizada|pendiente|cancelar/.test(consulta)) {
     return [{ label: "Abrir Mis citaciones", path: "/mis-citaciones" }]
   }
-  if (/curso|materia|docente/.test(consulta)) return [{ label: "Abrir Cursos", path: "/cursos" }]
+  if (/curso/.test(consulta)) return [{ label: "Abrir Cursos", path: "/cursos" }]
+  if (/materia|docente/.test(consulta)) return [{ label: "Nueva citación", path: "/nueva-citacion" }]
   if (/reporte|estadistica|informe/.test(consulta)) return [{ label: "Abrir Reportes", path: "/reportes" }]
   if (/oscuro|tema|apariencia|configuracion|perfil|foto/.test(consulta)) {
     return [{ label: "Abrir Configuración", path: "/setting" }]

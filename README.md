@@ -92,6 +92,28 @@ npm run preview
 
 Las rutas privadas requieren una sesión de Supabase; `/`, `/register` y `/recuperar` son públicas. Este control de navegación mejora la experiencia, pero no reemplaza las políticas de seguridad de la base de datos (RLS).
 
+### Roles y acceso a Cursos
+
+Los roles válidos son `director`, `preceptor`, `coordinador`, `secretario` y `profesor`. Solo `profesor` queda fuera de la sección Cursos; el enlace se oculta y el acceso directo a `/cursos` vuelve a Inicio.
+
+La app lee el rol asignado por administración desde `app_metadata.role`. Si falta o no coincide con un rol válido, la cuenta se trata como `profesor`. El rol elegido al registrarse se guarda como solicitud (`user_metadata.requested_role`) y no concede permisos. El registro del rol se hace con el comando administrativo local que se describe abajo; no hay una pantalla pública para asignar permisos.
+
+#### Asignar el rol de una cuenta
+
+Un administrador del proyecto puede asignar o cambiar un rol con la utilidad local. En Supabase, obtené una clave administrativa desde la configuración de API Keys. No la compartas ni la pongas en una variable `VITE_`.
+
+```sh
+cd sistemaTutorias
+read -s "SUPABASE_SECRET_KEY?Pegá la clave administrativa de Supabase: "
+export SUPABASE_SECRET_KEY
+npm run role:set -- correo@escuelasproa.edu.ar director
+unset SUPABASE_SECRET_KEY
+```
+
+Reemplazá el correo y el rol por los de la cuenta. Se aceptan `director`, `preceptor`, `coordinador`, `secretario` y `profesor`. La utilidad modifica `app_metadata.role` usando la API administrativa de Supabase desde Node; después, cerrá sesión y volvé a entrar en la aplicación.
+
+El control de ruta restringe la navegación de la interfaz. El catálogo actual es estático y está empaquetado en el frontend, por lo que este control no hace que sus datos sean secretos. Si el catálogo pasa a contener información privada, debe guardarse en una fuente con permisos de servidor y políticas RLS.
+
 ## Datos y comportamiento actual
 
 - Supabase Auth administra las cuentas y sesiones. El registro exige correo institucional y contraseña de al menos 8 caracteres; según la configuración de Auth, puede ser necesario confirmar el correo antes de entrar.

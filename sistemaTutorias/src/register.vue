@@ -59,7 +59,7 @@
         />
         <!-- ROL --> 
         <label for="rol">
-          Seleccioná tu rol 
+          Solicitá tu rol
         </label>
         <select id="rol" v-model="rol" required >
 
@@ -84,6 +84,7 @@
             </option>
 
         </select>
+        <p class="role-note">El acceso a Cursos para roles distintos de profesor requiere que un administrador habilite la cuenta.</p>
 
         <!-- ERROR -->
 
@@ -299,6 +300,13 @@ button:hover {
   font-size: 14px;
 
   margin: 8px 0 0;
+}
+
+.role-note {
+  margin: 7px 0 0;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 

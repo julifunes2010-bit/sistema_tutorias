@@ -10,6 +10,7 @@ import cursos from "../cursos.vue"
 import NuevaCitacion from "../nueva-citacion.vue"
 import MisCitaciones from "../misCitaciones.vue"
 import { supabase } from "../lib/supabase.js"
+import { getCurrentRole, roleCanAccessCourses } from "../lib/roles.js"
 
 // para usar router pega este codigo en la terminal: npm install vue-router
 const router = createRouter({
@@ -77,6 +78,11 @@ router.beforeEach(async (to) => {
 
   if (!rutasPublicas.includes(to.path) && !sesionActiva) return "/"
   if (to.path === "/" && sesionActiva) return "/home"
+
+  if (to.path === "/cursos" && sesionActiva) {
+    const role = await getCurrentRole()
+    if (!roleCanAccessCourses(role)) return { path: "/home", query: { accesoDenegado: "cursos" } }
+  }
 })
 
 
