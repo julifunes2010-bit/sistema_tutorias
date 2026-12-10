@@ -8,6 +8,9 @@ import reports from "../reports.vue"
 import recuperar from "../recuperar.vue"
 import cursos from "../cursos.vue"
 import EnviarGmail from "../Enviar-Gmail.vue"
+import Profesores from "../profesores.vue"
+import NuevaCitacion from "../nueva-citacion.vue"
+import MisCitaciones from "../mis-citaciones.vue"
 
 const router = createRouter({
   history: createWebHistory(),
@@ -19,6 +22,9 @@ const router = createRouter({
     { path: "/reportes", name: "Reports", component: reports },
     { path: "/recuperar", name: "Recuperar", component: recuperar },
     { path: "/cursos", name: "Cursos", component: cursos },
+    { path: "/profesores", name: "Profesores", component: Profesores },
+    { path: "/nueva-citacion", name: "NuevaCitacion", component: NuevaCitacion },
+    { path: "/mis-citaciones", name: "MisCitaciones", component: MisCitaciones },
     { path: "/enviar-gmail", name: "EnviarGmail", component: EnviarGmail }
   ]
 })

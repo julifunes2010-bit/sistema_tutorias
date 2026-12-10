@@ -419,6 +419,7 @@
 
 
           <button
+            type="button"
             class="logout-button"
             @click="cerrarSesion"
           >
@@ -501,6 +502,8 @@
 
 <script>
 
+const API = "http://localhost:3000/api"
+
 export default {
 
   name: "Setting",
@@ -538,11 +541,26 @@ export default {
     },
 
 
-    cerrarSesion() {
-      localStorage.removeItem("usuario")
-      localStorage.removeItem("sessionToken")
-      this.$router.push("/")
-
+    async cerrarSesion() {
+      const sessionToken = localStorage.getItem("sessionToken")
+      try {
+        if (sessionToken) {
+          const respuesta = await fetch(`${API}/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${sessionToken}` }
+          })
+          if (!respuesta.ok) {
+            throw new Error(`El servidor respondió con estado ${respuesta.status}.`)
+          }
+        }
+      } catch (error) {
+        console.error("No se pudo invalidar la sesión en el servidor:", error)
+        window.alert("Se cerrará la sesión en este dispositivo, pero no se pudo invalidar en el servidor.")
+      } finally {
+        localStorage.removeItem("usuario")
+        localStorage.removeItem("sessionToken")
+        await this.$router.replace({ name: "Login" })
+      }
     }
 
   }

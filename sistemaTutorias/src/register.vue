@@ -23,11 +23,12 @@
           <option value="secretario">Secretario</option>
           <option value="profesor">Profesor</option>
         </select>
+        <p class="role-notice">Tu cuenta se creará cuando dirección apruebe la solicitud.</p>
 
         <p v-if="error" class="error">{{ error }}</p>
         <p v-if="correcto" class="correcto">{{ correcto }}</p>
 
-        <button type="submit" :disabled="cargando">{{ cargando ? 'Creando cuenta...' : 'Registrarse' }}</button>
+        <button type="submit" :disabled="cargando">{{ cargando ? 'Enviando solicitud...' : 'Registrarse' }}</button>
       </form>
 
       <div class="login-link">
@@ -70,12 +71,14 @@ async function registrarse() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: correo, password: password.value, rol: rol.value })
     })
-    const datos = await respuesta.json()
-    if (!respuesta.ok) throw new Error(datos.mensaje)
-    correcto.value = "Cuenta creada correctamente. Volviendo al inicio de sesión..."
-    setTimeout(() => router.push("/"), 1200)
+    const datos = await respuesta.json().catch(() => ({}))
+    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo enviar la solicitud.")
+    correcto.value = "Solicitud enviada a escuelaproa1@gmail.com. Podrás iniciar sesión cuando dirección apruebe tu cuenta."
+    setTimeout(() => router.push("/"), 2500)
   } catch (e) {
-    error.value = e.message || "No se pudo crear la cuenta. ¿Está iniciado el servidor?"
+    error.value = e instanceof TypeError
+      ? "No se pudo conectar con el servidor. Verificá que esté iniciado."
+      : e.message || "No se pudo enviar la solicitud."
   } finally {
     cargando.value = false
   }
@@ -83,5 +86,5 @@ async function registrarse() {
 </script>
 
 <style scoped>
-*{box-sizing:border-box}.register-container{min-height:100vh;display:flex;justify-content:center;align-items:center;background:#f4f6f8}.register-box{width:400px;padding:35px;background:white;border-radius:12px;box-shadow:0 5px 20px rgba(0,0,0,.15)}h1{text-align:center;color:#111;margin-bottom:10px}.register-box>p{text-align:center;color:#555;margin-bottom:25px}form{display:flex;flex-direction:column}label{color:#333;margin-top:15px;margin-bottom:6px;font-weight:bold}input,select{padding:12px;border:1px solid #3ca2dd;border-radius:6px;font-size:15px;background:white}input:focus,select:focus{outline:none;border-color:#42b883}button{margin-top:20px;padding:12px;border:none;border-radius:6px;background:#42b883;color:white;font-size:16px;cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}.error{color:#d93025!important;font-size:14px;margin:8px 0 0!important}.correcto{color:#188038!important;font-size:14px;margin:12px 0 0!important}.login-link{margin-top:20px;text-align:center}.login-link p{color:#666;margin-bottom:8px}.login-link a{color:#2d7ff9;font-weight:bold;text-decoration:none}
+*{box-sizing:border-box}.register-container{min-height:100vh;display:flex;justify-content:center;align-items:center;background:#f4f6f8}.register-box{width:400px;padding:35px;background:white;border-radius:12px;box-shadow:0 5px 20px rgba(0,0,0,.15)}h1{text-align:center;color:#111;margin-bottom:10px}.register-box>p{text-align:center;color:#555;margin-bottom:25px}form{display:flex;flex-direction:column}label{color:#333;margin-top:15px;margin-bottom:6px;font-weight:bold}input,select{padding:12px;border:1px solid #3ca2dd;border-radius:6px;font-size:15px;background:white}input:focus,select:focus{outline:none;border-color:#42b883}.role-notice{margin:8px 0 0;color:#666;font-size:13px;line-height:1.5}button{margin-top:20px;padding:12px;border:none;border-radius:6px;background:#42b883;color:white;font-size:16px;cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}.error{color:#d93025!important;font-size:14px;margin:8px 0 0!important}.correcto{color:#188038!important;font-size:14px;margin:12px 0 0!important}.login-link{margin-top:20px;text-align:center}.login-link p{color:#666;margin-bottom:8px}.login-link a{color:#2d7ff9;font-weight:bold;text-decoration:none}
 </style>

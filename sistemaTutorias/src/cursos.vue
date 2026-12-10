@@ -75,6 +75,15 @@
           <span>Cursos</span>
         </router-link>
 
+        <router-link
+          v-if="usuario?.rol === 'director'"
+          to="/profesores"
+          class="menu-item"
+        >
+          <span class="menu-icon">👩‍🏫</span>
+          <span>Profesores</span>
+        </router-link>
+
 
         <!-- MATERIAS -->
         <router-link
@@ -142,21 +151,23 @@
 
         <div>
 
-          <h1>
-            CURSOS
-          </h1>
+          <h1>{{ cursoAbierto ? `CARPETA ${cursoAbierto.nombre}` : "CURSOS" }}</h1>
 
           <p>
-            Consultá los cursos disponibles en el sistema.
+            {{ cursoAbierto ? "Consultá y administrá los estudiantes del curso." : "Consultá los cursos disponibles en el sistema." }}
           </p>
 
         </div>
+
+        <button v-if="cursoAbierto" type="button" class="back-button" @click="cursoAbierto = null">
+          Volver a cursos
+        </button>
 
       </div>
 
       <div v-if="mensajeError" class="courses-error" role="alert">
         <span>{{ mensajeError }}</span>
-        <button v-if="errorCargaAlumnos" type="button" @click="cargarAlumnos">
+        <button v-if="errorCargaAlumnos" type="button" @click="cargarDatos">
           Reintentar
         </button>
       </div>
@@ -166,7 +177,7 @@
            FILTROS
       ========================================== -->
 
-      <section class="filters-card">
+      <section v-if="!cursoAbierto" class="filters-card">
 
         <div class="filter">
 
@@ -228,7 +239,7 @@
            TABLA
       ========================================== -->
 
-      <section class="courses-card">
+      <section v-if="!cursoAbierto" class="courses-card">
 
         <div class="table-container">
 
@@ -255,7 +266,7 @@
                 </th>
 
                 <th>
-                  Alumnos
+                  Carpeta
                 </th>
 
               </tr>
@@ -289,7 +300,19 @@
 
 
                 <td>
-                  {{ curso.docente }}
+                  <select
+                    v-if="usuario?.rol === 'director'"
+                    v-model="asignacionPorCurso[curso.id]"
+                    :aria-label="`Docente asignado a ${curso.nombre}`"
+                    :disabled="guardandoAsignacion[curso.id]"
+                    @change="asignarDocente(curso)"
+                  >
+                    <option value="">Sin asignar</option>
+                    <option v-for="profesor in profesores" :key="profesor.email" :value="profesor.email">
+                      {{ profesor.email }}
+                    </option>
+                  </select>
+                  <span v-else>{{ curso.docente }}</span>
                 </td>
 
 
@@ -297,34 +320,10 @@
                   {{ curso.contacto }}
                 </td>
 
-                <td class="students-cell">
-                  <ul v-if="alumnosPorCurso[curso.id]?.length" class="student-list">
-                    <li v-for="alumno in alumnosPorCurso[curso.id]" :key="alumno.id">
-                      {{ alumno.nombre }}
-                    </li>
-                  </ul>
-                  <span v-else-if="cargandoAlumnos" class="no-students">Cargando alumnos...</span>
-                  <span v-else-if="errorCargaAlumnos" class="no-students">No se pudo cargar la lista.</span>
-                  <span v-else class="no-students">Sin alumnos asignados</span>
-
-                  <form
-                    v-if="puedeAdministrarAlumnos && !errorCargaAlumnos"
-                    class="student-form"
-                    @submit.prevent="agregarAlumno(curso)"
-                  >
-                    <input
-                      v-model="nuevoAlumnoPorCurso[curso.id]"
-                      type="text"
-                      :aria-label="`Nombre del alumno para ${curso.nombre}`"
-                      placeholder="Nombre del alumno"
-                      maxlength="100"
-                      required
-                      @input="mensajeError = ''"
-                    >
-                    <button type="submit" :disabled="guardandoAlumnoPorCurso[curso.id]">
-                      {{ guardandoAlumnoPorCurso[curso.id] ? "Guardando..." : "Agregar" }}
-                    </button>
-                  </form>
+                <td>
+                  <button type="button" class="open-folder" @click="abrirCarpeta(curso)">
+                    Abrir carpeta
+                  </button>
                 </td>
 
               </tr>
@@ -351,6 +350,49 @@
 
         </div>
 
+      </section>
+
+      <section v-else class="courses-card folder-card">
+        <h2>Estudiantes de {{ cursoAbierto.nombre }}</h2>
+        <p v-if="cargandoAlumnos" class="no-students">Cargando estudiantes...</p>
+        <p v-else-if="errorCargaAlumnos" class="no-students">No se pudo cargar la lista de estudiantes.</p>
+        <p v-else-if="!alumnosPorCurso[cursoAbierto.id]?.length" class="no-students">
+          Todavía no hay estudiantes en este curso.
+        </p>
+
+        <ul v-else class="student-list">
+          <li v-for="alumno in alumnosPorCurso[cursoAbierto.id]" :key="alumno.id">
+            <span>{{ alumno.nombre }}</span>
+            <button
+              v-if="puedeAdministrarAlumnos"
+              type="button"
+              class="remove-student"
+              :disabled="eliminandoAlumno[alumno.id]"
+              @click="eliminarAlumno(alumno)"
+            >
+              {{ eliminandoAlumno[alumno.id] ? "Eliminando..." : "Eliminar" }}
+            </button>
+          </li>
+        </ul>
+
+        <form
+          v-if="puedeAdministrarAlumnos && !errorCargaAlumnos"
+          class="student-form"
+          @submit.prevent="agregarAlumno(cursoAbierto)"
+        >
+          <input
+            v-model="nuevoAlumnoPorCurso[cursoAbierto.id]"
+            type="text"
+            :aria-label="`Nombre del estudiante para ${cursoAbierto.nombre}`"
+            placeholder="Nombre del estudiante"
+            maxlength="100"
+            required
+            @input="mensajeError = ''"
+          >
+          <button type="submit" :disabled="guardandoAlumnoPorCurso[cursoAbierto.id]">
+            {{ guardandoAlumnoPorCurso[cursoAbierto.id] ? "Guardando..." : "Agregar estudiante" }}
+          </button>
+        </form>
       </section>
 
 
@@ -395,13 +437,6 @@
 const API = "http://localhost:3000/api"
 const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 
-const cursosIniciales = [
-  { id: "1ro", nombre: "1ro", ano: "2026", docente: "Docente 1", contacto: "3548 32-0643" },
-  { id: "2do", nombre: "2do", ano: "2026", docente: "Docente 2", contacto: "3548 32-0643" },
-  { id: "3ro", nombre: "3ro", ano: "2026", docente: "Docente 3", contacto: "3548 32-0643" },
-  { id: "4to", nombre: "4to", ano: "2026", docente: "Docente 4", contacto: "3548 32-0643" }
-]
-
 async function solicitarApi(ruta, opciones = {}) {
   const sessionToken = localStorage.getItem("sessionToken")
   if (!sessionToken) {
@@ -442,11 +477,16 @@ export default {
     return {
       cursoSeleccionado: "Todos",
       anoSeleccionado: "Todos",
-      cursos: cursosIniciales,
+      cursos: [],
+      cursoAbierto: null,
       usuario: leerUsuarioActual(),
-      alumnosPorCurso: Object.fromEntries(cursosIniciales.map(curso => [curso.id, []])),
+      profesores: [],
+      asignacionPorCurso: {},
+      guardandoAsignacion: {},
+      alumnosPorCurso: {},
       nuevoAlumnoPorCurso: {},
       guardandoAlumnoPorCurso: {},
+      eliminandoAlumno: {},
       mensajeError: "",
       cargandoAlumnos: true,
       errorCargaAlumnos: false
@@ -454,7 +494,7 @@ export default {
   },
 
   created() {
-    this.cargarAlumnos()
+    this.cargarDatos()
   },
 
   computed: {
@@ -477,15 +517,36 @@ export default {
   },
 
   methods: {
+    async cargarDatos() {
+      this.mensajeError = ""
+      this.errorCargaAlumnos = false
+
+      try {
+        const datos = await solicitarApi("/cursos")
+        this.cursos = datos.cursos
+        this.asignacionPorCurso = Object.fromEntries(
+          this.cursos.map(curso => [curso.id, curso.docenteEmail || ""])
+        )
+        if (this.usuario?.rol === "director") {
+          const datosProfesores = await solicitarApi("/cursos/profesores")
+          this.profesores = datosProfesores.profesores
+        }
+        await this.cargarAlumnos()
+      } catch (error) {
+        this.errorCargaAlumnos = true
+        this.cargandoAlumnos = false
+        this.mensajeError = error.message || "No se pudieron cargar los cursos."
+      }
+    },
+
     async cargarAlumnos() {
       this.cargandoAlumnos = true
       this.errorCargaAlumnos = false
-      this.mensajeError = ""
 
       try {
         const datos = await solicitarApi("/cursos/alumnos")
         this.alumnosPorCurso = {
-          ...Object.fromEntries(cursosIniciales.map(curso => [curso.id, []])),
+          ...Object.fromEntries(this.cursos.map(curso => [curso.id, []])),
           ...datos.alumnos
         }
       } catch (error) {
@@ -493,6 +554,30 @@ export default {
         this.mensajeError = error.message || "No se pudieron cargar los alumnos desde Supabase."
       } finally {
         this.cargandoAlumnos = false
+      }
+    },
+
+    abrirCarpeta(curso) {
+      this.cursoAbierto = curso
+      this.mensajeError = ""
+    },
+
+    async asignarDocente(curso) {
+      const email = this.asignacionPorCurso[curso.id] || ""
+      this.guardandoAsignacion[curso.id] = true
+      this.mensajeError = ""
+      try {
+        await solicitarApi(`/cursos/${curso.id}/profesor`, {
+          method: "PUT",
+          body: JSON.stringify({ email })
+        })
+        curso.docenteEmail = email
+        curso.docente = email || "Sin asignar"
+      } catch (error) {
+        this.asignacionPorCurso[curso.id] = curso.docenteEmail || ""
+        this.mensajeError = error.message || "No se pudo guardar la asignación del curso."
+      } finally {
+        this.guardandoAsignacion[curso.id] = false
       }
     },
 
@@ -521,6 +606,24 @@ export default {
         this.mensajeError = error.message || "No se pudo guardar el alumno en Supabase."
       } finally {
         this.guardandoAlumnoPorCurso[curso.id] = false
+      }
+    },
+
+    async eliminarAlumno(alumno) {
+      if (!this.puedeAdministrarAlumnos || !this.cursoAbierto) return
+
+      this.eliminandoAlumno[alumno.id] = true
+      this.mensajeError = ""
+      try {
+        await solicitarApi(`/cursos/${this.cursoAbierto.id}/alumnos/${encodeURIComponent(alumno.id)}`, {
+          method: "DELETE"
+        })
+        this.alumnosPorCurso[this.cursoAbierto.id] =
+          this.alumnosPorCurso[this.cursoAbierto.id].filter(actual => actual.id !== alumno.id)
+      } catch (error) {
+        this.mensajeError = error.message || "No se pudo eliminar el estudiante de Supabase."
+      } finally {
+        this.eliminandoAlumno[alumno.id] = false
       }
     }
   }
@@ -838,6 +941,62 @@ export default {
 
   font-size: 14px;
 
+}
+
+.back-button,
+.open-folder,
+.remove-student {
+  border: 0;
+  border-radius: 7px;
+  padding: 9px 13px;
+  background: #5159d8;
+  color: #fff;
+  cursor: pointer;
+}
+
+.back-button:hover,
+.open-folder:hover {
+  background: #4149c4;
+}
+
+.folder-card {
+  padding: 24px;
+}
+
+.folder-card h2 {
+  margin: 0 0 18px;
+  color: #333;
+}
+
+.folder-card .student-list {
+  max-width: 620px;
+}
+
+.folder-card .student-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.remove-student {
+  background: #b42318;
+}
+
+.remove-student:disabled,
+.student-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.courses-card td select {
+  max-width: 220px;
+  padding: 8px;
+  border: 1px solid #d6d9df;
+  border-radius: 7px;
+  background: white;
 }
 
 

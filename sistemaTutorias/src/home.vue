@@ -23,15 +23,15 @@
         </a>
 
         <!-- Estas páginas las pueden desarrollar tus compañeros -->
-        <a href="#" class="menu-item">
+        <router-link to="/nueva-citacion" class="menu-item">
           <span class="icon">＋</span>
           <span>Nueva citación</span>
-        </a>
+        </router-link>
 
-        <a href="#" class="menu-item">
+        <router-link to="/mis-citaciones" class="menu-item">
           <span class="icon">▣</span>
           <span>Mis citaciones</span>
-        </a>
+        </router-link>
 
 
         <router-link to="/cursos" class="menu-item">
@@ -79,8 +79,8 @@
             <div class="avatar">👤</div>
 
             <div>
-              <strong>Profe Luis</strong>
-              <small>Docente</small>
+              <strong>{{ usuario?.email || "Usuario" }}</strong>
+              <small>{{ usuario?.rol || "Cuenta" }}</small>
             </div>
           </div>
         </div>
@@ -92,7 +92,7 @@
       <section class="welcome">
 
         <div>
-          <h2>¡Hola, Profe Luis! 👋</h2>
+          <h2>¡Hola! 👋</h2>
 
           <p>
             Bienvenido al sistema de tutorías.
@@ -156,69 +156,43 @@
         <div class="section-header">
           <h2>Próximas tutorías</h2>
 
-          <button>
+          <router-link to="/mis-citaciones" class="section-link">
             Ver todas
-          </button>
+          </router-link>
         </div>
 
-
         <div class="tutorias">
-
-          <!-- Tutoría 1 -->
-          <div class="tutoria">
-
+          <p v-if="cargandoTutorias" class="tutoria-empty">Cargando tutorías...</p>
+          <p v-else-if="errorTutorias" class="tutoria-empty error">{{ errorTutorias }}</p>
+          <p v-else-if="proximasTutorias.length === 0" class="tutoria-empty">
+            No tenés tutorías próximas.
+          </p>
+          <button
+            v-for="tutoria in proximasTutorias"
+            :key="tutoria.id"
+            type="button"
+            class="tutoria"
+            @click="abrirTutoria(tutoria)"
+          >
             <div class="fecha">
-              <strong>Miércoles</strong>
-              <span>19 de julio</span>
+              <strong>{{ formatearFecha(tutoria.scheduled_date) }}</strong>
+              <span>{{ tutoria.course_id }} año</span>
             </div>
 
             <div class="hora">
-              <strong>15:00 hs</strong>
+              <strong>{{ tutoria.scheduled_time.slice(0, 5) }} hs</strong>
             </div>
 
             <div class="alumno">
-
               <div class="student-avatar">
-                👤
+                📚
               </div>
-
               <div>
-                <strong>Juan Pérez</strong>
-                <span>5° Año</span>
+                <strong>{{ tutoria.subject }}</strong>
+                <span>{{ tutoria.teacher_email }}</span>
               </div>
-
             </div>
-
-          </div>
-
-
-          <!-- Tutoría 2 -->
-          <div class="tutoria">
-
-            <div class="fecha">
-              <strong>Viernes</strong>
-              <span>21 de julio</span>
-            </div>
-
-            <div class="hora">
-              <strong>16:00 hs</strong>
-            </div>
-
-            <div class="alumno">
-
-              <div class="student-avatar">
-                👤
-              </div>
-
-              <div>
-                <strong>Martina López</strong>
-                <span>4° Año</span>
-              </div>
-
-            </div>
-
-          </div>
-
+          </button>
         </div>
 
       </section>
@@ -290,29 +264,73 @@
 </template>
 
 <script>
+const API = "http://localhost:3000/api"
 
-import { useRouter } from "vue-router"
+function leerUsuarioActual() {
+  try {
+    return JSON.parse(localStorage.getItem("usuario") || "null")
+  } catch {
+    return null
+  }
+}
 
 export default {
 
   name: "Home",
 
-  setup() {
-
-    const router = useRouter()
-
-    const irAConfiguracion = () => {
-      router.push("/setting")
-    }
-    const irAreporte = () => {
-      router.push("/reportes")
-    } 
-
+  data() {
     return {
-      irAConfiguracion,
-      irAreporte,
+      usuario: leerUsuarioActual(),
+      tutorias: [],
+      cargandoTutorias: true,
+      errorTutorias: ""
     }
+  },
 
+  computed: {
+    proximasTutorias() {
+      const fechaActual = new Date()
+      fechaActual.setMinutes(fechaActual.getMinutes() - fechaActual.getTimezoneOffset())
+      const hoy = fechaActual.toISOString().slice(0, 10)
+      return this.tutorias.filter(tutoria => tutoria.scheduled_date >= hoy).slice(0, 5)
+    }
+  },
+
+  created() {
+    this.cargarTutorias()
+  },
+
+  methods: {
+    async cargarTutorias() {
+      const token = localStorage.getItem("sessionToken")
+      this.cargandoTutorias = true
+      this.errorTutorias = ""
+      try {
+        const respuesta = await fetch(`${API}/tutorias`, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        const datos = await respuesta.json()
+        if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudieron cargar las tutorías.")
+        this.tutorias = datos.tutorias
+      } catch (error) {
+        this.errorTutorias = error.message || "No se pudieron cargar las tutorías."
+      } finally {
+        this.cargandoTutorias = false
+      }
+    },
+
+    formatearFecha(fecha) {
+      const [ano, mes, dia] = fecha.split("-").map(Number)
+      return new Date(ano, mes - 1, dia).toLocaleDateString("es-AR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      })
+    },
+
+    abrirTutoria(tutoria) {
+      this.$router.push({ name: "MisCitaciones", query: { tutoria: tutoria.id } })
+    }
   }
 
 }
@@ -709,6 +727,20 @@ export default {
   padding: 15px 25px;
 
   border-bottom: 1px solid #eeeeee;
+
+  width: 100%;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  background: white;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tutoria:hover {
+  background: #fafbff;
 }
 
 .tutoria:last-child {
@@ -834,6 +866,25 @@ export default {
   color: #999;
 
   font-size: 11px;
+}
+
+.section-link {
+  border: 0;
+  background: transparent;
+  color: #4352c7;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tutoria-empty {
+  margin: 0;
+  padding: 22px;
+  color: #777;
+}
+
+.tutoria-empty.error {
+  color: #b42318;
 }
 
 
