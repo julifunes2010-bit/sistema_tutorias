@@ -16,7 +16,7 @@
     <div class="appointments-layout">
       <section class="appointments-list">
         <p v-if="cargando" class="empty-state">Cargando tutorías...</p>
-        <p v-else-if="tutorias.length === 0" class="empty-state">
+        <p v-else-if="!mensajeError && tutorias.length === 0" class="empty-state">
           Todavía no hay tutorías creadas.
         </p>
         <button

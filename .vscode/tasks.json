@@ -1,0 +1,62 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build sistemaTutorias",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"sistemaTutorias",
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Start sistemaTutorias frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"sistemaTutorias",
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Start sistemaTutorias backend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"sistemaTutorias",
+				"run",
+				"server"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Verify backend syntax",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"--check",
+				"sistemaTutorias/backend/server.js"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

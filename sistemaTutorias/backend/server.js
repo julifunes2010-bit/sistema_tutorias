@@ -725,7 +725,9 @@ app.get("/api/tutorias/opciones", async (req, res) => {
     })
   } catch (error) {
     console.error("Error cargando cursos y materias del profesor:", error)
-    res.status(500).json({ mensaje: "No se pudieron cargar los cursos y materias asignados." })
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudieron cargar los cursos y materias asignados."
+    })
   }
 })
 
@@ -748,7 +750,9 @@ app.get("/api/tutorias", async (req, res) => {
     res.json({ tutorias })
   } catch (error) {
     console.error("Error cargando tutorías desde Supabase:", error)
-    res.status(500).json({ mensaje: "No se pudieron cargar las tutorías." })
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudieron cargar las tutorías."
+    })
   }
 })
 
@@ -843,7 +847,11 @@ app.post("/api/tutorias", async (req, res) => {
     res.status(201).json({ tutoria })
   } catch (error) {
     console.error("Error creando tutoría en Supabase:", error)
-    res.status(500).json({ mensaje: "No se pudo guardar la tutoría. Verificá la conexión y las tablas de Supabase." })
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503
+        ? error.message
+        : "No se pudo guardar la tutoría. Verificá la conexión y las tablas de Supabase."
+    })
   }
 })
 
@@ -879,7 +887,9 @@ app.get("/api/tutorias/:tutoriaId", async (req, res) => {
     res.json({ tutoria, estudiantes })
   } catch (error) {
     console.error("Error cargando el detalle de la tutoría:", error)
-    res.status(500).json({ mensaje: "No se pudo cargar el detalle de la tutoría." })
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudo cargar el detalle de la tutoría."
+    })
   }
 })
 
@@ -941,7 +951,9 @@ app.patch("/api/tutorias/:tutoriaId/asistencia", async (req, res) => {
     res.json({ mensaje: "La asistencia se guardó correctamente." })
   } catch (error) {
     console.error("Error guardando asistencia en Supabase:", error)
-    res.status(500).json({ mensaje: "No se pudo guardar la asistencia." })
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudo guardar la asistencia."
+    })
   }
 })
 
