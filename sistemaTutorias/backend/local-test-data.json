@@ -1,0 +1,80 @@
+{
+  "tables": {
+    "app_users": [
+      {
+        "email": "jfunescarcano@escuelasproa.edu.ar",
+        "salt": "GM0pjLN8MP+2hTXCJSKSsg==",
+        "password_hash": "3UsFcWsCyc2gAFygvhOD8+bG50+swunfL19BDtdxC4IzuCPG+bwdno+Hc0p7mUgQbX2W2dKsKC9XhATUWnLo/g==",
+        "role": "director",
+        "courses_assigned": [],
+        "subjects_assigned": []
+      },
+      {
+        "email": "ffunescarcano@escuelasproa.edu.ar",
+        "salt": "rOrdWAKzIc1CFmR23mLcbA==",
+        "password_hash": "m6V87u677fYVH6NzSElfeb1MzlM59FgKVfvETEDZX9HOFfJtbFcRu6qQDLaaVskYjlNkbABOU2zOrmICo6kxFQ==",
+        "role": "profesor",
+        "courses_assigned": [
+          "1ro"
+        ],
+        "subjects_assigned": [
+          "Matematica",
+          "Fisica"
+        ]
+      }
+    ],
+    "registration_requests": [],
+    "course_students": [
+      {
+        "course_id": "1ro",
+        "name": "Julian",
+        "created_by": "jfunescarcano@escuelasproa.edu.ar",
+        "id": "6f39998c-bca4-491c-bbc0-723da189e138",
+        "created_at": "2026-12-11T03:24:16.341Z"
+      },
+      {
+        "course_id": "1ro",
+        "name": "Felipe",
+        "created_by": "jfunescarcano@escuelasproa.edu.ar",
+        "id": "7c78e1d9-495f-498a-b7ca-e3619b40deb7",
+        "created_at": "2026-12-11T03:54:16.727Z"
+      }
+    ],
+    "tutorias": [
+      {
+        "teacher_email": "ffunescarcano@escuelasproa.edu.ar",
+        "course_id": "1ro",
+        "subject": "Matematica",
+        "scheduled_date": "2026-12-11",
+        "scheduled_time": "07:30",
+        "id": "2f22b99a-5dd3-4e98-924b-b3014a012354",
+        "created_at": "2026-12-11T03:40:24.127Z"
+      },
+      {
+        "teacher_email": "ffunescarcano@escuelasproa.edu.ar",
+        "course_id": "1ro",
+        "subject": "Fisica",
+        "scheduled_date": "2026-12-29",
+        "scheduled_time": "07:30",
+        "id": "164f4cdf-664a-4696-a871-e4dd6a60a508",
+        "created_at": "2026-12-11T04:14:41.329Z"
+      }
+    ],
+    "tutoria_students": [
+      {
+        "tutoria_id": "2f22b99a-5dd3-4e98-924b-b3014a012354",
+        "student_id": "6f39998c-bca4-491c-bbc0-723da189e138",
+        "student_name": "Julian",
+        "id": "45d66406-aeca-44c5-94e6-1a1f59d6187e",
+        "attendance_status": "presente"
+      },
+      {
+        "tutoria_id": "164f4cdf-664a-4696-a871-e4dd6a60a508",
+        "student_id": "6f39998c-bca4-491c-bbc0-723da189e138",
+        "student_name": "Julian",
+        "id": "6444cf33-ae5e-4ae5-bd58-39038fa77d1a",
+        "attendance_status": "ausente"
+      }
+    ]
+  }
+}
