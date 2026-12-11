@@ -5,9 +5,22 @@
         <h1>Mis tutorías</h1>
         <p>Tutorías creadas y registro de asistencia de estudiantes citados.</p>
       </div>
-      <router-link v-if="usuario?.rol === 'profesor'" :to="{ name: 'NuevaCitacion' }" class="primary-link">
-        Nueva tutoría
-      </router-link>
+      <div class="header-actions">
+        <router-link
+          v-if="esAdministrador || usuario?.rol === 'profesor'"
+          to="/home"
+          class="primary-link"
+        >
+          Volver al inicio
+        </router-link>
+        <router-link
+          v-if="usuario?.rol === 'profesor'"
+          :to="{ name: 'NuevaCitacion' }"
+          class="primary-link"
+        >
+          Nueva tutoría
+        </router-link>
+      </div>
     </header>
 
     <p v-if="mensajeError" class="message error" role="alert">{{ mensajeError }}</p>
@@ -87,6 +100,7 @@
 
 <script>
 const API = "http://localhost:3000/api"
+const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 
 async function solicitarApi(ruta, opciones = {}) {
   const token = localStorage.getItem("sessionToken")
@@ -137,6 +151,10 @@ export default {
   },
 
   computed: {
+    esAdministrador() {
+      return ROLES_ADMINISTRATIVOS.includes(this.usuario?.rol)
+    },
+
     puedeMarcarAsistencia() {
       return this.usuario?.rol === "director" ||
         (this.usuario?.rol === "profesor" && this.usuario.email === this.tutoriaSeleccionada?.teacher_email)
@@ -261,6 +279,12 @@ export default {
 
 .page-header {
   margin-bottom: 24px;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 h1,

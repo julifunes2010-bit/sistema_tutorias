@@ -41,7 +41,12 @@
           to="/home"
           class="menu-item"
         >
-          <span class="menu-icon">⌂</span>
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="m3 10 9-7 9 7" />
+              <path d="M5 9v12h14V9M9 21v-7h6v7" />
+            </svg>
+          </span>
           <span>Inicio</span>
         </router-link>
 
@@ -51,7 +56,12 @@
           to="/nueva-citacion"
           class="menu-item"
         >
-          <span class="menu-icon plus">+</span>
+          <span class="menu-icon plus">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v8M8 12h8" />
+            </svg>
+          </span>
           <span>Nueva citación</span>
         </router-link>
 
@@ -61,7 +71,12 @@
           to="/mis-citaciones"
           class="menu-item"
         >
-          <span class="menu-icon">▣</span>
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="5" y="4" width="14" height="17" rx="2" />
+              <path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5" />
+            </svg>
+          </span>
           <span>Mis citaciones</span>
         </router-link>
 
@@ -71,7 +86,12 @@
           to="/cursos"
           class="menu-item active"
         >
-          <span class="menu-icon">▤</span>
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" />
+              <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
+            </svg>
+          </span>
           <span>Cursos</span>
         </router-link>
 
@@ -80,33 +100,17 @@
           to="/profesores"
           class="menu-item"
         >
-          <span class="menu-icon">👩‍🏫</span>
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="9" cy="8" r="3" />
+              <path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5" />
+            </svg>
+          </span>
           <span>Profesores</span>
         </router-link>
-
-
-        <!-- MATERIAS -->
-        <router-link
-          to="/materias"
-          class="menu-item"
-        >
-          <span class="menu-icon">📚</span>
-          <span>Materias</span>
-        </router-link>
-
-
         <!-- ESTUDIANTES -->
         
 
-
-        <!-- HORARIOS -->
-        <router-link
-          to="/horarios"
-          class="menu-item"
-        >
-          <span class="menu-icon">◷</span>
-          <span>Horarios de tutoría</span>
-        </router-link>
 
       </nav>
 
@@ -114,22 +118,19 @@
       <!-- MENÚ INFERIOR -->
       <div class="bottom-menu">
 
-        <!-- REPORTES -->
-        <router-link
-          to="/reports"
-          class="menu-item"
-        >
-          <span class="menu-icon">⚙</span>
-          <span>Reportes</span>
-        </router-link>
-
-
         <!-- CONFIGURACIÓN -->
         <router-link
           to="/setting"
           class="menu-item"
         >
-          <span class="menu-icon">⚙</span>
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+              <circle cx="8" cy="6" r="2" fill="currentColor" />
+              <circle cx="16" cy="12" r="2" fill="currentColor" />
+              <circle cx="10" cy="18" r="2" fill="currentColor" />
+            </svg>
+          </span>
           <span>Configuración</span>
         </router-link>
 
@@ -258,14 +259,6 @@
                 </th>
 
                 <th>
-                  Docente
-                </th>
-
-                <th>
-                  Contacto
-                </th>
-
-                <th>
                   Carpeta
                 </th>
 
@@ -284,7 +277,10 @@
                 <td class="course-name">
 
                   <div class="course-icon">
-                    📚
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" />
+                      <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
+                    </svg>
                   </div>
 
                   <span>
@@ -296,28 +292,6 @@
 
                 <td>
                   {{ curso.ano }}
-                </td>
-
-
-                <td>
-                  <select
-                    v-if="usuario?.rol === 'director'"
-                    v-model="asignacionPorCurso[curso.id]"
-                    :aria-label="`Docente asignado a ${curso.nombre}`"
-                    :disabled="guardandoAsignacion[curso.id]"
-                    @change="asignarDocente(curso)"
-                  >
-                    <option value="">Sin asignar</option>
-                    <option v-for="profesor in profesores" :key="profesor.email" :value="profesor.email">
-                      {{ profesor.email }}
-                    </option>
-                  </select>
-                  <span v-else>{{ curso.docente }}</span>
-                </td>
-
-
-                <td class="contact">
-                  {{ curso.contacto }}
                 </td>
 
                 <td>
@@ -334,7 +308,7 @@
               <tr v-if="cursosFiltrados.length === 0">
 
                 <td
-                  colspan="5"
+                  colspan="3"
                   class="empty"
                 >
 
@@ -359,10 +333,37 @@
         <p v-else-if="!alumnosPorCurso[cursoAbierto.id]?.length" class="no-students">
           Todavía no hay estudiantes en este curso.
         </p>
-
         <ul v-else class="student-list">
           <li v-for="alumno in alumnosPorCurso[cursoAbierto.id]" :key="alumno.id">
-            <span>{{ alumno.nombre }}</span>
+            <span class="student-details">
+              <strong>{{ [alumno.nombre, alumno.apellido].filter(Boolean).join(" ") }}</strong>
+              <small v-if="puedeAdministrarAlumnos && (alumno.correo || alumno.telefono)" class="student-contact">
+                {{ [alumno.correo, alumno.telefono].filter(Boolean).join(" · ") }}
+              </small>
+              <details
+                v-if="!cargandoAsistencias[cursoAbierto.id] && !errorAsistencias[cursoAbierto.id]"
+                class="attendance-details"
+              >
+                <summary>
+                  Asistencia ({{ asistenciaPorCurso[cursoAbierto.id]?.[alumno.id]?.length || 0 }})
+                </summary>
+                <p
+                  v-if="!asistenciaPorCurso[cursoAbierto.id]?.[alumno.id]?.length"
+                  class="attendance-empty"
+                >
+                  No hay registros de asistencia.
+                </p>
+                <ul v-else class="attendance-list">
+                  <li
+                    v-for="registro in asistenciaPorCurso[cursoAbierto.id][alumno.id]"
+                    :key="registro.id"
+                  >
+                    <span>{{ formatearFechaAsistencia(registro.fecha) }} · {{ registro.hora }} · {{ registro.materia }}</span>
+                    <strong :class="`attendance-${registro.estado}`">{{ etiquetaAsistencia(registro.estado) }}</strong>
+                  </li>
+                </ul>
+              </details>
+            </span>
             <button
               v-if="puedeAdministrarAlumnos"
               type="button"
@@ -375,20 +376,71 @@
           </li>
         </ul>
 
+        <p v-if="cargandoAsistencias[cursoAbierto.id]" class="no-students">
+          Cargando asistencias...
+        </p>
+        <p v-else-if="errorAsistencias[cursoAbierto.id]" class="courses-error" role="alert">
+          {{ errorAsistencias[cursoAbierto.id] }}
+        </p>
+
         <form
           v-if="puedeAdministrarAlumnos && !errorCargaAlumnos"
           class="student-form"
           @submit.prevent="agregarAlumno(cursoAbierto)"
         >
-          <input
-            v-model="nuevoAlumnoPorCurso[cursoAbierto.id]"
-            type="text"
-            :aria-label="`Nombre del estudiante para ${cursoAbierto.nombre}`"
-            placeholder="Nombre del estudiante"
-            maxlength="100"
-            required
-            @input="mensajeError = ''"
-          >
+          <label>
+            Nombre
+            <input
+              v-model="nuevoAlumnoPorCurso[cursoAbierto.id].nombre"
+              type="text"
+              :aria-label="`Nombre del estudiante para ${cursoAbierto.nombre}`"
+              placeholder="Nombre"
+              maxlength="100"
+              required
+              @input="mensajeError = ''"
+            >
+          </label>
+          <label>
+            Apellido
+            <input
+              v-model="nuevoAlumnoPorCurso[cursoAbierto.id].apellido"
+              type="text"
+              :aria-label="`Apellido del estudiante para ${cursoAbierto.nombre}`"
+              placeholder="Apellido"
+              maxlength="100"
+              required
+              @input="mensajeError = ''"
+            >
+          </label>
+          <label>
+            Correo electrónico
+            <input
+              v-model="nuevoAlumnoPorCurso[cursoAbierto.id].correo"
+              type="email"
+              :aria-label="`Correo del estudiante para ${cursoAbierto.nombre}`"
+              pattern="[A-Za-z0-9._%+-]+@escuelasproa\.edu\.ar"
+              maxlength="254"
+              required
+              @input="mensajeError = ''"
+            >
+          </label>
+          <label class="phone-field">
+            Teléfono
+            <span class="phone-input">
+              <span aria-hidden="true">+54</span>
+              <input
+                v-model="nuevoAlumnoPorCurso[cursoAbierto.id].telefono"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]{10}"
+                minlength="10"
+                maxlength="10"
+                :aria-label="`Teléfono argentino de 10 dígitos para ${cursoAbierto.nombre}`"
+                required
+                @input="sanitizarTelefono(cursoAbierto.id)"
+              >
+            </span>
+          </label>
           <button type="submit" :disabled="guardandoAlumnoPorCurso[cursoAbierto.id]">
             {{ guardandoAlumnoPorCurso[cursoAbierto.id] ? "Guardando..." : "Agregar estudiante" }}
           </button>
@@ -410,11 +462,18 @@
         <div class="contact-info">
 
           <span>
-            🟢 +54 9 3548 32-0643
+            <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M6.6 3.5h3l1.5 4-2 1.6a15 15 0 0 0 5.8 5.8l1.6-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7 2 2 0 0 1 6.6 3.5Z" />
+            </svg>
+            +54 9 3548 32-0643
           </span>
 
           <span>
-            ✉️ jfqmw@esc.edu.ar
+            <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+            jfqmw@esc.edu.ar
           </span>
 
         </div>
@@ -457,7 +516,19 @@ async function solicitarApi(ruta, opciones = {}) {
     throw new Error("No se pudo conectar con el servidor.")
   }
 
-  const datos = await respuesta.json()
+  const contentType = respuesta.headers.get("content-type") || ""
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new Error(
+      "El servidor devolvió una página en lugar de datos. Reiniciá el backend desde sistemaTutorias y volvé a intentar."
+    )
+  }
+
+  let datos
+  try {
+    datos = await respuesta.json()
+  } catch {
+    throw new Error("El servidor devolvió una respuesta JSON inválida.")
+  }
   if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo completar la operación.")
   return datos
 }
@@ -480,10 +551,10 @@ export default {
       cursos: [],
       cursoAbierto: null,
       usuario: leerUsuarioActual(),
-      profesores: [],
-      asignacionPorCurso: {},
-      guardandoAsignacion: {},
       alumnosPorCurso: {},
+      asistenciaPorCurso: {},
+      cargandoAsistencias: {},
+      errorAsistencias: {},
       nuevoAlumnoPorCurso: {},
       guardandoAlumnoPorCurso: {},
       eliminandoAlumno: {},
@@ -524,13 +595,6 @@ export default {
       try {
         const datos = await solicitarApi("/cursos")
         this.cursos = datos.cursos
-        this.asignacionPorCurso = Object.fromEntries(
-          this.cursos.map(curso => [curso.id, curso.docenteEmail || ""])
-        )
-        if (this.usuario?.rol === "director") {
-          const datosProfesores = await solicitarApi("/cursos/profesores")
-          this.profesores = datosProfesores.profesores
-        }
         await this.cargarAlumnos()
       } catch (error) {
         this.errorCargaAlumnos = true
@@ -558,37 +622,77 @@ export default {
     },
 
     abrirCarpeta(curso) {
+      if (!this.nuevoAlumnoPorCurso[curso.id]) {
+        this.nuevoAlumnoPorCurso[curso.id] = {
+          nombre: "",
+          apellido: "",
+          correo: "",
+          telefono: ""
+        }
+      }
       this.cursoAbierto = curso
       this.mensajeError = ""
+      this.cargarAsistencias(curso)
     },
 
-    async asignarDocente(curso) {
-      const email = this.asignacionPorCurso[curso.id] || ""
-      this.guardandoAsignacion[curso.id] = true
-      this.mensajeError = ""
+    async cargarAsistencias(curso) {
+      this.cargandoAsistencias[curso.id] = true
+      this.errorAsistencias[curso.id] = ""
       try {
-        await solicitarApi(`/cursos/${curso.id}/profesor`, {
-          method: "PUT",
-          body: JSON.stringify({ email })
-        })
-        curso.docenteEmail = email
-        curso.docente = email || "Sin asignar"
+        const datos = await solicitarApi(`/cursos/${curso.id}/asistencias`)
+        this.asistenciaPorCurso[curso.id] = datos.asistenciaPorAlumno
       } catch (error) {
-        this.asignacionPorCurso[curso.id] = curso.docenteEmail || ""
-        this.mensajeError = error.message || "No se pudo guardar la asignación del curso."
+        this.errorAsistencias[curso.id] = error.message || "No se pudieron cargar las asistencias del curso."
       } finally {
-        this.guardandoAsignacion[curso.id] = false
+        this.cargandoAsistencias[curso.id] = false
       }
+    },
+
+    formatearFechaAsistencia(fecha) {
+      const [ano, mes, dia] = fecha.split("-").map(Number)
+      return new Date(ano, mes - 1, dia).toLocaleDateString("es-AR")
+    },
+
+    etiquetaAsistencia(estado) {
+      return {
+        pendiente: "Pendiente",
+        presente: "Presente",
+        ausente: "Ausente"
+      }[estado] || estado
+    },
+
+    sanitizarTelefono(cursoId) {
+      const alumno = this.nuevoAlumnoPorCurso[cursoId]
+      alumno.telefono = alumno.telefono.replace(/\D/g, "").slice(0, 10)
+      this.mensajeError = ""
     },
 
     async agregarAlumno(curso) {
       if (!this.puedeAdministrarAlumnos) return
 
-      const nombre = (this.nuevoAlumnoPorCurso[curso.id] || "").trim()
-      if (!nombre) return
+      const formulario = this.nuevoAlumnoPorCurso[curso.id]
+      const nombre = (formulario?.nombre || "").trim()
+      const apellido = (formulario?.apellido || "").trim()
+      const correo = (formulario?.correo || "").trim().toLowerCase()
+      const telefono = formulario?.telefono || ""
+      if (!nombre || !apellido || !correo || !telefono) {
+        this.mensajeError = "Completá nombre, apellido, correo electrónico y teléfono."
+        return
+      }
+      if (!/^[a-zA-Z0-9._%+-]+@escuelasproa\.edu\.ar$/.test(correo)) {
+        this.mensajeError = "El correo debe ser institucional y terminar en @escuelasproa.edu.ar."
+        return
+      }
+      if (!/^\d{10}$/.test(telefono)) {
+        this.mensajeError = "El teléfono debe tener exactamente 10 dígitos, además del prefijo +54."
+        return
+      }
 
       const listaActual = this.alumnosPorCurso[curso.id] || []
-      if (listaActual.some(alumno => alumno.nombre.toLocaleLowerCase("es") === nombre.toLocaleLowerCase("es"))) {
+      const nombreCompleto = `${nombre} ${apellido}`.toLocaleLowerCase("es")
+      if (listaActual.some(alumno =>
+        `${alumno.nombre} ${alumno.apellido || ""}`.trim().toLocaleLowerCase("es") === nombreCompleto
+      )) {
         this.mensajeError = "Ese alumno ya está agregado a este curso."
         return
       }
@@ -598,10 +702,10 @@ export default {
       try {
         const datos = await solicitarApi(`/cursos/${curso.id}/alumnos`, {
           method: "POST",
-          body: JSON.stringify({ nombre })
+          body: JSON.stringify({ nombre, apellido, correo, telefono: `+54${telefono}` })
         })
         this.alumnosPorCurso[curso.id] = [...listaActual, datos.alumno]
-        this.nuevoAlumnoPorCurso[curso.id] = ""
+        this.nuevoAlumnoPorCurso[curso.id] = { nombre: "", apellido: "", correo: "", telefono: "" }
       } catch (error) {
         this.mensajeError = error.message || "No se pudo guardar el alumno en Supabase."
       } finally {
@@ -838,6 +942,11 @@ export default {
 
 }
 
+.menu-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 
 .menu-icon.plus {
 
@@ -998,7 +1107,6 @@ export default {
   border-radius: 7px;
   background: white;
 }
-
 
 /* =========================================
    FILTROS
@@ -1214,16 +1322,15 @@ tbody tr:hover {
 
 }
 
+.course-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
 
 /* =========================================
    CONTACTO
 ========================================= */
-
-.contact {
-
-  color: #777;
-
-}
 
 .students-cell {
 
@@ -1239,6 +1346,61 @@ tbody tr:hover {
 
 }
 
+.student-details {
+  display: grid;
+  gap: 3px;
+}
+
+.attendance-details {
+  margin-top: 8px;
+}
+
+.attendance-details summary {
+  color: #5159d8;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.attendance-empty {
+  margin: 8px 0 0;
+  color: #777;
+  font-size: 12px;
+}
+
+.attendance-list {
+  display: grid;
+  gap: 7px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+
+.attendance-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.attendance-presente {
+  color: #18794e;
+}
+
+.attendance-ausente {
+  color: #b42318;
+}
+
+.attendance-pendiente {
+  color: #8a6700;
+}
+
+.student-contact {
+  color: #777;
+  font-size: 12px;
+}
+
 .no-students {
 
   display: inline-block;
@@ -1251,14 +1413,22 @@ tbody tr:hover {
 
 .student-form {
 
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
 
-  gap: 8px;
+}
 
+.student-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
 }
 
 .student-form input {
 
+  width: 100%;
   min-width: 0;
 
   height: 36px;
@@ -1271,8 +1441,29 @@ tbody tr:hover {
 
 }
 
+.phone-input {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border: 1px solid #d6d9df;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.phone-input > span {
+  padding: 0 10px;
+  color: #555;
+}
+
+.phone-input input {
+  border: 0;
+  border-left: 1px solid #d6d9df;
+  border-radius: 0;
+}
+
 .student-form button {
 
+  min-height: 36px;
   padding: 0 12px;
 
   border: 0;
@@ -1351,6 +1542,17 @@ tbody tr:hover {
 
   font-size: 13px;
 
+}
+
+.contact-info span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.contact-info .contact-icon {
+  width: 16px;
+  height: 16px;
 }
 
 

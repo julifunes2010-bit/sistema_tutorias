@@ -19,7 +19,7 @@
           <input
             v-model="nuevoEmail"
             type="email"
-            placeholder="docente@escuelasproa.edu.ar"
+            placeholder="Correo institucional del profesor"
             required
           >
         </label>
@@ -330,13 +330,6 @@ export default {
             materiasAsignadas: profesor.materiasAsignadas
           })
         })
-        const cursosAsignados = datos.profesor.cursosAsignados
-        for (const otroProfesor of this.profesores) {
-          if (otroProfesor.email !== profesor.email) {
-            otroProfesor.cursosAsignados = otroProfesor.cursosAsignados
-              .filter(curso => !cursosAsignados.includes(curso))
-          }
-        }
         Object.assign(profesor, datos.profesor)
         this.mensajeExito = "Las asignaciones del profesor se guardaron correctamente."
       } catch (error) {

@@ -47,7 +47,10 @@
         >
 
           <span class="menu-icon">
-            ♧
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="m3 10 9-7 9 7" />
+              <path d="M5 9v12h14V9M9 21v-7h6v7" />
+            </svg>
           </span>
 
           <span>
@@ -81,7 +84,10 @@
         >
 
           <span class="menu-icon">
-            ▣
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="5" y="4" width="14" height="17" rx="2" />
+              <path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5" />
+            </svg>
           </span>
 
           <span>
@@ -98,7 +104,10 @@
         >
 
           <span class="menu-icon">
-            ▤
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" />
+              <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
+            </svg>
           </span>
 
           <span>
@@ -106,44 +115,6 @@
           </span>
 
         </router-link>
-
-
-        <!-- MATERIAS -->
-        <router-link
-          to="/materias"
-          class="menu-item"
-        >
-
-          <span class="menu-icon">
-            📚
-          </span>
-
-          <span>
-            Materias
-          </span>
-
-        </router-link>
-
-
-        
-
-
-        <!-- HORARIOS -->
-        <router-link
-          to="/horarios"
-          class="menu-item"
-        >
-
-          <span class="menu-icon">
-            ◷
-          </span>
-
-          <span>
-            Horarios de tutoría
-          </span>
-
-        </router-link>
-
       </nav>
 
 
@@ -153,23 +124,6 @@
 
       <div class="bottom-menu">
 
-        <!-- REPORTES -->
-        <router-link
-          to="/reportes"
-          class="menu-item"
-        >
-
-          <span class="menu-icon">
-            ⚙
-          </span>
-
-          <span>
-            Reportes
-          </span>
-
-        </router-link>
-
-
         <!-- CONFIGURACIÓN ACTIVA -->
         <router-link
           to="/setting"
@@ -177,7 +131,12 @@
         >
 
           <span class="menu-icon">
-            ⚙
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+              <circle cx="8" cy="6" r="2" fill="currentColor" />
+              <circle cx="16" cy="12" r="2" fill="currentColor" />
+              <circle cx="10" cy="18" r="2" fill="currentColor" />
+            </svg>
           </span>
 
           <span>
@@ -216,6 +175,60 @@
 
       </div>
 
+      <section class="profile-card" aria-labelledby="profile-title">
+        <div class="profile-preview">
+          <img v-if="fotoPerfil" :src="fotoPerfil" alt="Foto de perfil">
+          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+        </div>
+
+        <div class="profile-editor">
+          <div class="setting-info">
+            <h2 id="profile-title">Mi perfil</h2>
+            <p>Personalizá el nombre y la foto que aparecen en Inicio.</p>
+          </div>
+
+          <form class="profile-form" @submit.prevent="guardarPerfil">
+            <label>
+              Nombre
+              <input
+                v-model="nombrePerfil"
+                type="text"
+                maxlength="60"
+                autocomplete="name"
+                required
+              >
+            </label>
+
+            <label>
+              Foto de perfil
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                @change="seleccionarFoto"
+              >
+            </label>
+
+            <div class="profile-actions">
+              <button type="submit" class="save-profile">Guardar perfil</button>
+              <button
+                v-if="fotoPerfil"
+                type="button"
+                class="remove-profile-photo"
+                @click="fotoPerfil = ''"
+              >
+                Quitar foto
+              </button>
+            </div>
+          </form>
+
+          <p v-if="errorPerfil" class="profile-message error" role="alert">{{ errorPerfil }}</p>
+          <p v-if="mensajePerfil" class="profile-message success" role="status">{{ mensajePerfil }}</p>
+        </div>
+      </section>
+
 
       <!-- =========================================
            TARJETA DE CONFIGURACIÓN
@@ -225,42 +238,46 @@
 
 
         <!-- =====================================
-             PRIVACIDAD
+             APARIENCIA
         ====================================== -->
 
         <div class="setting-row">
 
           <div class="setting-icon">
-            🔒
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+            </svg>
           </div>
 
 
           <div class="setting-info">
 
             <h2>
-              Privacidad
+              Apariencia
             </h2>
 
             <p>
-              Elegí quién puede ver tu información.
+              Elegí el modo de visualización de la aplicación.
             </p>
 
           </div>
 
 
-          <div class="privacy-options">
+          <div class="theme-options">
 
             <label>
 
               <input
                 type="radio"
-                name="privacy"
-                value="publico"
-                v-model="privacidad"
+                name="theme"
+                value="claro"
+                v-model="tema"
+                @change="aplicarTema"
               />
 
               <span>
-                Público
+                Modo claro
               </span>
 
             </label>
@@ -270,13 +287,14 @@
 
               <input
                 type="radio"
-                name="privacy"
-                value="privado"
-                v-model="privacidad"
+                name="theme"
+                value="oscuro"
+                v-model="tema"
+                @change="aplicarTema"
               />
 
               <span>
-                Privado
+                Modo oscuro
               </span>
 
             </label>
@@ -284,82 +302,6 @@
           </div>
 
         </div>
-
-
-        <!-- =====================================
-             BLOQUEAR CUENTA
-        ====================================== -->
-
-        <div class="setting-row">
-
-          <div class="setting-icon">
-            🔐
-          </div>
-
-
-          <div class="setting-info">
-
-            <h2>
-              Bloquear cuenta
-            </h2>
-
-            <p>
-              Bloqueá temporalmente el acceso a tu cuenta.
-            </p>
-
-          </div>
-
-
-          <button
-            class="action-button"
-            @click="bloquearCuenta"
-          >
-
-            Bloquear
-
-          </button>
-
-        </div>
-
-
-        <!-- =====================================
-             NOTIFICACIONES
-        ====================================== -->
-
-        <div class="setting-row">
-
-          <div class="setting-icon">
-            🔔
-          </div>
-
-
-          <div class="setting-info">
-
-            <h2>
-              Notificaciones
-            </h2>
-
-            <p>
-              Recibí avisos sobre tus tutorías y actividades.
-            </p>
-
-          </div>
-
-
-          <label class="switch">
-
-            <input
-              type="checkbox"
-              v-model="notificaciones"
-            />
-
-            <span class="slider"></span>
-
-          </label>
-
-        </div>
-
-
         <!-- =====================================
              AYUDA
         ====================================== -->
@@ -367,7 +309,11 @@
         <div class="setting-row">
 
           <div class="setting-icon">
-            ❓
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.8c-1.1 1.1-1.9 1.3-1.9 3" />
+              <path d="M12 17.5h.01" />
+            </svg>
           </div>
 
 
@@ -384,13 +330,6 @@
           </div>
 
 
-          <router-link
-            to="/reportes"
-            class="action-button"
-          >
-            Ver ayuda
-          </router-link>
-
         </div>
 
 
@@ -401,7 +340,10 @@
         <div class="setting-row logout-row">
 
           <div class="setting-icon logout-icon">
-            ↪
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
+              <path d="M14 16l4-4-4-4M18 12H9" />
+            </svg>
           </div>
 
 
@@ -432,34 +374,6 @@
 
 
       </section>
-
-
-      <!-- =========================================
-           INFORMACIÓN
-      ========================================== -->
-
-      <div class="settings-help">
-
-        <span class="help-icon">
-          💡
-        </span>
-
-        <div>
-
-          <h3>
-            Configuración general
-          </h3>
-
-          <p>
-            Desde esta sección podés administrar las
-            preferencias de tu cuenta y del sistema de tutorías.
-          </p>
-
-        </div>
-
-      </div>
-
-
       <!-- =========================================
            FOOTER
       ========================================== -->
@@ -474,12 +388,19 @@
         <div class="contact-info">
 
           <span>
-            🟢 +54 9 3548 32-0643
+            <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M6.6 3.5h3l1.5 4-2 1.6a15 15 0 0 0 5.8 5.8l1.6-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.6 5.7 2 2 0 0 1 6.6 3.5Z" />
+            </svg>
+            +54 9 3548 32-0643
           </span>
 
 
           <span>
-            ✉️ jfqmw@esc.edu.ar
+            <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+            jfqmw@esc.edu.ar
           </span>
 
         </div>
@@ -504,6 +425,19 @@
 
 const API = "http://localhost:3000/api"
 
+function leerUsuarioActual() {
+  try {
+    return JSON.parse(localStorage.getItem("usuario") || "null")
+  } catch (error) {
+    console.error("No se pudo leer el usuario actual:", error)
+    return null
+  }
+}
+
+function clavePerfil(email) {
+  return `perfilPersonalizado:${email.toLowerCase()}`
+}
+
 export default {
 
   name: "Setting",
@@ -511,26 +445,105 @@ export default {
   data() {
 
     return {
-
-      privacidad: "publico",
-
-      notificaciones: true
-
+      tema: localStorage.getItem("temaAplicacion") === "oscuro" ? "oscuro" : "claro",
+      usuario: leerUsuarioActual(),
+      nombrePerfil: "",
+      fotoPerfil: "",
+      errorPerfil: "",
+      mensajePerfil: ""
     }
 
   },
 
+  created() {
+    this.cargarPerfil()
+  },
 
   methods: {
 
-    bloquearCuenta() {
+    cargarPerfil() {
+      if (!this.usuario?.email) return
 
-      alert(
-        "La función para bloquear la cuenta estará disponible próximamente."
-      )
+      try {
+        const guardado = localStorage.getItem(clavePerfil(this.usuario.email))
+        if (!guardado) return
 
+        const perfil = JSON.parse(guardado)
+        this.nombrePerfil = typeof perfil.nombre === "string" ? perfil.nombre : ""
+        if (typeof perfil.foto === "string" && perfil.foto) {
+          if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(perfil.foto)) {
+            throw new Error("El formato de la foto guardada no es válido.")
+          }
+          this.fotoPerfil = perfil.foto
+        }
+      } catch (error) {
+        console.error("No se pudo cargar el perfil personalizado:", error)
+        this.errorPerfil = "No se pudo cargar el perfil guardado en este navegador."
+      }
     },
 
+    seleccionarFoto(event) {
+      const archivo = event.target.files?.[0]
+      if (!archivo) return
+
+      const formatosPermitidos = ["image/jpeg", "image/png", "image/webp"]
+      if (!formatosPermitidos.includes(archivo.type)) {
+        this.errorPerfil = "Elegí una imagen JPG, PNG o WebP."
+        event.target.value = ""
+        return
+      }
+      if (archivo.size > 1024 * 1024) {
+        this.errorPerfil = "La imagen debe pesar como máximo 1 MB."
+        event.target.value = ""
+        return
+      }
+
+      const lector = new FileReader()
+      lector.onload = () => {
+        if (typeof lector.result !== "string") {
+          this.errorPerfil = "No se pudo leer la imagen seleccionada."
+          return
+        }
+        this.fotoPerfil = lector.result
+        this.errorPerfil = ""
+        this.mensajePerfil = ""
+      }
+      lector.onerror = () => {
+        this.errorPerfil = "No se pudo leer la imagen seleccionada."
+      }
+      lector.readAsDataURL(archivo)
+      event.target.value = ""
+    },
+
+    guardarPerfil() {
+      const nombre = this.nombrePerfil.trim()
+      if (!nombre) {
+        this.errorPerfil = "Ingresá un nombre para el perfil."
+        return
+      }
+      if (!this.usuario?.email) {
+        this.errorPerfil = "No se pudo identificar tu cuenta."
+        return
+      }
+
+      try {
+        localStorage.setItem(clavePerfil(this.usuario.email), JSON.stringify({
+          nombre,
+          foto: this.fotoPerfil
+        }))
+        this.nombrePerfil = nombre
+        this.errorPerfil = ""
+        this.mensajePerfil = "Perfil guardado en este navegador."
+      } catch (error) {
+        console.error("No se pudo guardar el perfil personalizado:", error)
+        this.errorPerfil = "No se pudo guardar el perfil. Probá con una foto más pequeña."
+      }
+    },
+
+    aplicarTema() {
+      document.documentElement.dataset.theme = this.tema
+      localStorage.setItem("temaAplicacion", this.tema)
+    },
 
     mostrarAyuda() {
 
@@ -922,6 +935,114 @@ export default {
 
 }
 
+.profile-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 20px;
+  padding: 24px;
+  border: 1px solid #e1e1e1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+}
+
+.profile-preview {
+  display: flex;
+  flex: 0 0 88px;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e8e9ef;
+  font-size: 38px;
+}
+
+.profile-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-preview > svg {
+  width: 42px;
+  height: 42px;
+}
+
+.profile-editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-editor .setting-info h2 {
+  margin: 0 0 7px;
+}
+
+.profile-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.profile-form > label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  color: #555;
+  font-size: 13px;
+}
+
+.profile-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #d6d9df;
+  border-radius: 7px;
+}
+
+.profile-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.profile-actions button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.save-profile {
+  background: #5159d8;
+  color: #fff;
+}
+
+.remove-profile-photo {
+  border: 1px solid #d6d9df !important;
+  background: transparent;
+  color: #555;
+}
+
+.profile-message {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.profile-message.error {
+  color: #b42318;
+}
+
+.profile-message.success {
+  color: #18794e;
+}
+
 
 /* =========================================
    FILAS
@@ -988,6 +1109,11 @@ export default {
 
 }
 
+.setting-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
 
 .setting-info {
 
@@ -1023,10 +1149,10 @@ export default {
 
 
 /* =========================================
-   PRIVACIDAD
+   APARIENCIA
 ========================================= */
 
-.privacy-options {
+.theme-options {
 
   display: flex;
 
@@ -1039,7 +1165,7 @@ export default {
 }
 
 
-.privacy-options label {
+.theme-options label {
 
   display: flex;
 
@@ -1056,7 +1182,7 @@ export default {
 }
 
 
-.privacy-options input {
+.theme-options input {
 
   accent-color: #5159d8;
 
@@ -1130,146 +1256,6 @@ export default {
 
 
 /* =========================================
-   SWITCH
-========================================= */
-
-.switch {
-
-  position: relative;
-
-  width: 46px;
-
-  height: 24px;
-
-  min-width: 46px;
-
-}
-
-
-.switch input {
-
-  opacity: 0;
-
-  width: 0;
-
-  height: 0;
-
-}
-
-
-.slider {
-
-  position: absolute;
-
-  inset: 0;
-
-  background: #ccc;
-
-  border-radius: 20px;
-
-  cursor: pointer;
-
-  transition: 0.2s;
-
-}
-
-
-.slider::before {
-
-  content: "";
-
-  position: absolute;
-
-  width: 18px;
-
-  height: 18px;
-
-  left: 3px;
-
-  top: 3px;
-
-  background: white;
-
-  border-radius: 50%;
-
-  transition: 0.2s;
-
-}
-
-
-.switch input:checked + .slider {
-
-  background: #5159d8;
-
-}
-
-
-.switch input:checked + .slider::before {
-
-  transform: translateX(22px);
-
-}
-
-
-/* =========================================
-   AYUDA
-========================================= */
-
-.settings-help {
-
-  margin-top: 20px;
-
-  padding: 22px 25px;
-
-  display: flex;
-
-  align-items: center;
-
-  gap: 15px;
-
-  background: #ffffff;
-
-  border: 1px solid #e1e1e1;
-
-  border-radius: 12px;
-
-}
-
-
-.help-icon {
-
-  font-size: 24px;
-
-}
-
-
-.settings-help h3 {
-
-  margin: 0 0 5px;
-
-  font-size: 15px;
-
-  font-weight: 500;
-
-  color: #444;
-
-}
-
-
-.settings-help p {
-
-  margin: 0;
-
-  color: #888;
-
-  font-size: 13px;
-
-  line-height: 1.5;
-
-}
-
-
-/* =========================================
    FOOTER
 ========================================= */
 
@@ -1311,6 +1297,17 @@ export default {
 
   font-size: 13px;
 
+}
+
+.contact-info span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.contact-info .contact-icon {
+  width: 16px;
+  height: 16px;
 }
 
 
@@ -1448,6 +1445,19 @@ export default {
 
   }
 
+  .profile-card {
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .profile-form {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-actions {
+    grid-column: 1;
+  }
+
 
   .setting-icon {
 
@@ -1477,22 +1487,13 @@ export default {
   }
 
 
-  .privacy-options {
+  .theme-options {
 
     width: 100%;
 
     flex-direction: row;
 
     padding-left: 58px;
-
-  }
-
-
-  .settings-help {
-
-    align-items: flex-start;
-
-    padding: 20px;
 
   }
 

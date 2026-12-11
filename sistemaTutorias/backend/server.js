@@ -3,11 +3,14 @@ import cors from "cors"
 import dotenv from "dotenv"
 import nodemailer from "nodemailer"
 import crypto from "crypto"
+import { createLocalStorage } from "./local-storage.js"
 
 dotenv.config()
 
 const app = express()
 const PORT = process.env.PORT || 3000
+const LOCAL_MODE = process.argv.includes("--local")
+const almacenamientoLocal = createLocalStorage()
 const codigos = new Map()
 const sesiones = new Map()
 const DURACION_SESION_MS = 12 * 60 * 60 * 1000
@@ -31,6 +34,17 @@ app.use(express.json())
 const esCorreoInstitucional = (email) => /^[a-zA-Z0-9._%+-]+@escuelasproa\.edu\.ar$/.test(email.trim())
 
 async function leerUsuarios() {
+  if (LOCAL_MODE) {
+    const filas = await almacenamientoLocal.readTable("app_users")
+    return Object.fromEntries(filas.map(fila => [fila.email, {
+      salt: fila.salt,
+      passwordHash: fila.password_hash,
+      rol: fila.role,
+      cursosAsignados: Array.isArray(fila.courses_assigned) ? fila.courses_assigned : [],
+      materiasAsignadas: Array.isArray(fila.subjects_assigned) ? fila.subjects_assigned : []
+    }]))
+  }
+
   const query = new URLSearchParams({
     select: "email,salt,password_hash,role,courses_assigned,subjects_assigned"
   })
@@ -55,6 +69,10 @@ async function guardarUsuarios(usuarios) {
     courses_assigned: cursosAsignadosPara(datos),
     subjects_assigned: materiasAsignadasPara(datos)
   }))
+  if (LOCAL_MODE) {
+    await almacenamientoLocal.replaceTable("app_users", filas)
+    return
+  }
   if (filas.length === 0) return
 
   await solicitarSupabase("app_users?on_conflict=email", {
@@ -65,6 +83,16 @@ async function guardarUsuarios(usuarios) {
 }
 
 async function leerSolicitudesRegistro() {
+  if (LOCAL_MODE) {
+    const filas = await almacenamientoLocal.readTable("registration_requests")
+    return Object.fromEntries(filas.map(fila => [fila.email, {
+      salt: fila.salt,
+      passwordHash: fila.password_hash,
+      rol: fila.role,
+      fecha: fila.created_at
+    }]))
+  }
+
   const query = new URLSearchParams({ select: "email,salt,password_hash,role,created_at" })
   const filas = await solicitarSupabase(`registration_requests?${query}`)
   if (!Array.isArray(filas)) throw new Error("Supabase devolvió una lista de solicitudes inválida.")
@@ -78,6 +106,18 @@ async function leerSolicitudesRegistro() {
 }
 
 async function crearUsuario(email, datos) {
+  if (LOCAL_MODE) {
+    await almacenamientoLocal.insertRows("app_users", [{
+      email,
+      salt: datos.salt,
+      password_hash: datos.passwordHash,
+      role: datos.rol,
+      courses_assigned: cursosAsignadosPara(datos),
+      subjects_assigned: materiasAsignadasPara(datos)
+    }])
+    return
+  }
+
   await solicitarSupabase("app_users", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
@@ -93,11 +133,27 @@ async function crearUsuario(email, datos) {
 }
 
 async function eliminarUsuario(email) {
+  if (LOCAL_MODE) {
+    await almacenamientoLocal.deleteRows("app_users", fila => fila.email === email)
+    return
+  }
+
   const query = new URLSearchParams({ email: `eq.${email}` })
   await solicitarSupabase(`app_users?${query}`, { method: "DELETE" })
 }
 
 async function actualizarUsuario(email, cambios) {
+  if (LOCAL_MODE) {
+    const actualizacion = {}
+    if (cambios.salt !== undefined) actualizacion.salt = cambios.salt
+    if (cambios.passwordHash !== undefined) actualizacion.password_hash = cambios.passwordHash
+    if (cambios.rol !== undefined) actualizacion.role = cambios.rol
+    if (cambios.cursosAsignados !== undefined) actualizacion.courses_assigned = cambios.cursosAsignados
+    if (cambios.materiasAsignadas !== undefined) actualizacion.subjects_assigned = cambios.materiasAsignadas
+    await almacenamientoLocal.updateRows("app_users", fila => fila.email === email, actualizacion)
+    return
+  }
+
   const query = new URLSearchParams({ email: `eq.${email}` })
   const fila = {}
   if (cambios.salt !== undefined) fila.salt = cambios.salt
@@ -113,6 +169,17 @@ async function actualizarUsuario(email, cambios) {
 }
 
 async function crearSolicitudRegistro(email, solicitud) {
+  if (LOCAL_MODE) {
+    await almacenamientoLocal.insertRows("registration_requests", [{
+      email,
+      salt: solicitud.salt,
+      password_hash: solicitud.passwordHash,
+      role: solicitud.rol,
+      created_at: solicitud.fecha
+    }])
+    return
+  }
+
   await solicitarSupabase("registration_requests", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
@@ -126,6 +193,11 @@ async function crearSolicitudRegistro(email, solicitud) {
 }
 
 async function eliminarSolicitudRegistro(email) {
+  if (LOCAL_MODE) {
+    await almacenamientoLocal.deleteRows("registration_requests", fila => fila.email === email)
+    return
+  }
+
   const query = new URLSearchParams({ email: `eq.${email}` })
   await solicitarSupabase(`registration_requests?${query}`, { method: "DELETE" })
 }
@@ -176,6 +248,7 @@ async function usuarioAutenticado(req) {
 }
 
 function supabaseConfigurado(res) {
+  if (LOCAL_MODE) return true
   if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) return true
   res.status(503).json({
     mensaje: "Configurá SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el archivo .env del servidor."
@@ -255,7 +328,7 @@ const transporter = nodemailer.createTransport({
 })
 
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, mensaje: "Servidor funcionando" })
+  res.json({ ok: true, modo: LOCAL_MODE ? "local" : "supabase", mensaje: "Servidor funcionando" })
 })
 
 app.post("/api/logout", (req, res) => {
@@ -273,12 +346,33 @@ app.post("/api/registro", async (req, res) => {
   if (!esCorreoInstitucional(email)) return res.status(400).json({ mensaje: "Debes utilizar un correo institucional (@escuelasproa.edu.ar)." })
   if (password.length < 6) return res.status(400).json({ mensaje: "La contraseña debe tener al menos 6 caracteres." })
   if (!ROLES_REGISTRABLES.includes(rol)) return res.status(400).json({ mensaje: "El rol seleccionado no es válido." })
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+  if (LOCAL_MODE && rol !== "profesor") {
+    return res.status(403).json({ mensaje: "En modo local, el registro instantáneo está habilitado solo para profesores. Dirección debe crear las cuentas administrativas." })
+  }
+  if (!LOCAL_MODE && (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD)) {
     return res.status(503).json({ mensaje: "El servidor de correo todavía no está configurado." })
   }
 
   const usuarios = await leerUsuarios()
   if (usuarios[email]) return res.status(409).json({ mensaje: "Ya existe una cuenta con ese correo." })
+
+  if (LOCAL_MODE) {
+    try {
+      await crearUsuario(email, {
+        ...crearHash(password),
+        rol,
+        cursosAsignados: [],
+        materiasAsignadas: []
+      })
+      return res.status(201).json({ mensaje: "Cuenta creada. Ya podés iniciar sesión." })
+    } catch (error) {
+      if (error.code === "23505" || error.status === 409) {
+        return res.status(409).json({ mensaje: "Ya existe una cuenta con ese correo." })
+      }
+      console.error("Error creando cuenta local:", error)
+      return res.status(500).json({ mensaje: "No se pudo crear la cuenta local." })
+    }
+  }
 
   const solicitud = { ...crearHash(password), rol, fecha: new Date().toISOString() }
   try {
@@ -500,11 +594,6 @@ app.put("/api/profesores/:email/asignaciones", async (req, res) => {
 
   const cursosUnicos = [...new Set(cursosAsignados)]
   const materiasUnicas = [...new Set(materiasAsignadas.map(materia => materia.trim()))]
-  for (const [otroEmail, datos] of Object.entries(usuarios)) {
-    if (otroEmail !== email && datos.rol === "profesor") {
-      datos.cursosAsignados = cursosAsignadosPara(datos).filter(curso => !cursosUnicos.includes(curso))
-    }
-  }
   profesor.cursosAsignados = cursosUnicos
   profesor.materiasAsignadas = materiasUnicas
 
@@ -548,13 +637,14 @@ app.get("/api/cursos", async (req, res) => {
 
   const usuarios = await leerUsuarios()
   const cursos = CATALOGO_CURSOS.map(curso => {
-    const docente = Object.entries(usuarios).find(([, datos]) =>
-      datos.rol === "profesor" && cursosAsignadosPara(datos).includes(curso.id)
-    )
+    const docentesEmails = Object.entries(usuarios)
+      .filter(([, datos]) => datos.rol === "profesor" && cursosAsignadosPara(datos).includes(curso.id))
+      .map(([email]) => email)
     return {
       ...curso,
-      docente: docente?.[0] || "Sin asignar",
-      docenteEmail: docente?.[0] || ""
+      docente: docentesEmails.join(", ") || "Sin asignar",
+      docenteEmail: docentesEmails[0] || "",
+      docentesEmails
     }
   }).filter(curso =>
     puedeAdministrarAlumnos(usuario) ||
@@ -562,55 +652,6 @@ app.get("/api/cursos", async (req, res) => {
   )
 
   res.json({ cursos })
-})
-
-app.get("/api/cursos/profesores", async (req, res) => {
-  const usuario = await usuarioAutenticado(req)
-  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
-  if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede asignar cursos a docentes." })
-  }
-
-  const usuarios = await leerUsuarios()
-  const profesores = Object.entries(usuarios)
-    .filter(([, datos]) => datos.rol === "profesor")
-    .map(([email]) => ({ email }))
-
-  res.json({ profesores })
-})
-
-app.put("/api/cursos/:cursoId/profesor", async (req, res) => {
-  const usuario = await usuarioAutenticado(req)
-  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
-  if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede asignar cursos a docentes." })
-  }
-  if (!CURSOS_VALIDOS.includes(req.params.cursoId)) {
-    return res.status(400).json({ mensaje: "El curso seleccionado no es válido." })
-  }
-
-  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : ""
-  const usuarios = await leerUsuarios()
-  if (email && usuarios[email]?.rol !== "profesor") {
-    return res.status(400).json({ mensaje: "Seleccioná una cuenta de profesor válida." })
-  }
-
-  for (const datos of Object.values(usuarios)) {
-    if (datos.rol === "profesor") {
-      datos.cursosAsignados = cursosAsignadosPara(datos).filter(id => id !== req.params.cursoId)
-    }
-  }
-  if (email) {
-    usuarios[email].cursosAsignados = [...cursosAsignadosPara(usuarios[email]), req.params.cursoId]
-  }
-
-  try {
-    await guardarUsuarios(usuarios)
-    res.json({ docenteEmail: email })
-  } catch (error) {
-    console.error("Error guardando la asignación del curso:", error)
-    res.status(500).json({ mensaje: "No se pudo guardar la asignación del curso." })
-  }
 })
 
 app.get("/api/cursos/alumnos", async (req, res) => {
@@ -623,24 +664,107 @@ app.get("/api/cursos/alumnos", async (req, res) => {
       ? CURSOS_VALIDOS
       : await cursosAsignadosA(usuario)
     const query = new URLSearchParams({
-      select: "id,course_id,name,created_at",
+      select: "id,course_id,name,last_name,email,phone,created_at",
       order: "created_at.asc"
     })
-    const filas = await solicitarSupabase(`course_students?${query}`)
+    const filas = LOCAL_MODE
+      ? await almacenamientoLocal.readTable("course_students")
+      : await solicitarSupabase(`course_students?${query}`)
     if (!Array.isArray(filas)) throw new Error("Supabase devolvió una lista de alumnos inválida.")
 
     const alumnos = Object.fromEntries(cursosPermitidos.map(cursoId => [cursoId, []]))
     for (const fila of filas) {
       if (Object.hasOwn(alumnos, fila.course_id)) {
-        alumnos[fila.course_id].push({ id: fila.id, nombre: fila.name })
+        const alumno = {
+          id: fila.id,
+          nombre: fila.name,
+          apellido: fila.last_name || ""
+        }
+        if (puedeAdministrarAlumnos(usuario)) {
+          alumno.correo = fila.email || ""
+          alumno.telefono = fila.phone || ""
+        }
+        alumnos[fila.course_id].push(alumno)
       }
     }
 
     res.json({ alumnos })
   } catch (error) {
-    console.error("Error cargando alumnos desde Supabase:", error)
+    console.error(`Error cargando alumnos${LOCAL_MODE ? " localmente" : " desde Supabase"}:`, error)
     res.status(500).json({
-      mensaje: "No se pudieron cargar los alumnos. Verificá la conexión y que exista la tabla course_students."
+      mensaje: LOCAL_MODE
+        ? "No se pudieron cargar los alumnos del almacenamiento local."
+        : "No se pudieron cargar los alumnos. Verificá la conexión y que exista la tabla course_students."
+    })
+  }
+})
+
+app.get("/api/cursos/:cursoId/asistencias", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!CURSOS_VALIDOS.includes(req.params.cursoId)) {
+    return res.status(400).json({ mensaje: "El curso seleccionado no es válido." })
+  }
+  if (!supabaseConfigurado(res)) return
+
+  try {
+    const cursosPermitidos = puedeAdministrarAlumnos(usuario)
+      ? CURSOS_VALIDOS
+      : usuario.rol === "profesor" ? await cursosAsignadosA(usuario) : []
+    if (!cursosPermitidos.includes(req.params.cursoId)) {
+      return res.status(403).json({ mensaje: "No tenés permiso para ver la asistencia de este curso." })
+    }
+
+    const tutoriasQuery = new URLSearchParams({
+      select: "id,subject,scheduled_date,scheduled_time",
+      course_id: `eq.${req.params.cursoId}`,
+      order: "scheduled_date.desc,scheduled_time.desc"
+    })
+    const tutorias = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("tutorias"))
+        .filter(tutoria => tutoria.course_id === req.params.cursoId)
+      : await solicitarSupabase(`tutorias?${tutoriasQuery}`)
+    if (!Array.isArray(tutorias)) throw new Error("Supabase devolvió una lista de tutorías inválida.")
+    if (tutorias.length === 0) return res.json({ asistenciaPorAlumno: {} })
+
+    const tutoriaIds = tutorias.map(tutoria => tutoria.id)
+    const asistenciasQuery = new URLSearchParams({
+      select: "id,tutoria_id,student_id,attendance_status",
+      tutoria_id: `in.(${tutoriaIds.join(",")})`
+    })
+    const asistencias = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("tutoria_students"))
+        .filter(asistencia => tutoriaIds.includes(asistencia.tutoria_id))
+      : await solicitarSupabase(`tutoria_students?${asistenciasQuery}`)
+    if (!Array.isArray(asistencias)) throw new Error("Supabase devolvió una lista de asistencias inválida.")
+
+    const tutoriasPorId = new Map(tutorias.map(tutoria => [tutoria.id, tutoria]))
+    const asistenciaPorAlumno = {}
+    for (const asistencia of asistencias) {
+      if (!asistencia.student_id) continue
+      const tutoria = tutoriasPorId.get(asistencia.tutoria_id)
+      if (!tutoria) continue
+
+      if (!asistenciaPorAlumno[asistencia.student_id]) {
+        asistenciaPorAlumno[asistencia.student_id] = []
+      }
+      asistenciaPorAlumno[asistencia.student_id].push({
+        id: asistencia.id,
+        fecha: tutoria.scheduled_date,
+        hora: String(tutoria.scheduled_time).slice(0, 5),
+        materia: tutoria.subject,
+        estado: asistencia.attendance_status
+      })
+    }
+
+    for (const historial of Object.values(asistenciaPorAlumno)) {
+      historial.sort((a, b) => `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`))
+    }
+    res.json({ asistenciaPorAlumno })
+  } catch (error) {
+    console.error(`Error cargando asistencias del curso${LOCAL_MODE ? " localmente" : " desde Supabase"}:`, error)
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudieron cargar las asistencias del curso."
     })
   }
 })
@@ -657,31 +781,64 @@ app.post("/api/cursos/:cursoId/alumnos", async (req, res) => {
   if (!supabaseConfigurado(res)) return
 
   const nombre = typeof req.body?.nombre === "string" ? req.body.nombre.trim() : ""
-  if (!nombre || nombre.length > 100) {
-    return res.status(400).json({ mensaje: "Ingresá un nombre de hasta 100 caracteres." })
+  const apellido = typeof req.body?.apellido === "string" ? req.body.apellido.trim() : ""
+  const correo = typeof req.body?.correo === "string" ? req.body.correo.trim().toLowerCase() : ""
+  const telefono = typeof req.body?.telefono === "string" ? req.body.telefono.trim() : ""
+  if (!nombre || nombre.length > 100 || !apellido || apellido.length > 100) {
+    return res.status(400).json({ mensaje: "Ingresá nombre y apellido, con un máximo de 100 caracteres cada uno." })
+  }
+  if (correo.length > 254 || !esCorreoInstitucional(correo)) {
+    return res.status(400).json({ mensaje: "El correo debe ser institucional y terminar en @escuelasproa.edu.ar." })
+  }
+  if (!/^\+54\d{10}$/.test(telefono)) {
+    return res.status(400).json({ mensaje: "El teléfono debe incluir +54 seguido de exactamente 10 dígitos." })
   }
 
   try {
-    const filas = await solicitarSupabase("course_students", {
-      method: "POST",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({
-        course_id: req.params.cursoId,
-        name: nombre,
-        created_by: usuario.email
-      })
-    })
-    const fila = Array.isArray(filas) ? filas[0] : null
+    const fila = LOCAL_MODE
+      ? {
+          id: crypto.randomUUID(),
+          course_id: req.params.cursoId,
+          name: nombre,
+          last_name: apellido,
+          email: correo,
+          phone: telefono,
+          created_at: new Date().toISOString(),
+          created_by: usuario.email
+        }
+      : (await solicitarSupabase("course_students", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            course_id: req.params.cursoId,
+            name: nombre,
+            last_name: apellido,
+            email: correo,
+            phone: telefono,
+            created_by: usuario.email
+          })
+        }))[0]
+    if (LOCAL_MODE) await almacenamientoLocal.insertRows("course_students", [fila])
     if (!fila) throw new Error("Supabase no devolvió el alumno guardado.")
 
-    res.status(201).json({ alumno: { id: fila.id, nombre: fila.name } })
+    res.status(201).json({
+      alumno: {
+        id: fila.id,
+        nombre: fila.name,
+        apellido: fila.last_name,
+        correo: fila.email,
+        telefono: fila.phone
+      }
+    })
   } catch (error) {
     if (error.code === "23505" || error.status === 409) {
       return res.status(409).json({ mensaje: "Ese alumno ya está agregado a este curso." })
     }
 
-    console.error("Error guardando alumno en Supabase:", error)
-    res.status(500).json({ mensaje: "No se pudo guardar el alumno en Supabase." })
+    console.error(`Error guardando alumno${LOCAL_MODE ? " localmente" : " en Supabase"}:`, error)
+    res.status(500).json({
+      mensaje: LOCAL_MODE ? "No se pudo guardar el alumno localmente." : "No se pudo guardar el alumno en Supabase."
+    })
   }
 })
 
@@ -701,11 +858,20 @@ app.delete("/api/cursos/:cursoId/alumnos/:alumnoId", async (req, res) => {
       id: `eq.${req.params.alumnoId}`,
       course_id: `eq.${req.params.cursoId}`
     })
-    await solicitarSupabase(`course_students?${query}`, { method: "DELETE" })
+    if (LOCAL_MODE) {
+      await almacenamientoLocal.deleteRows(
+        "course_students",
+        fila => fila.id === req.params.alumnoId && fila.course_id === req.params.cursoId
+      )
+    } else {
+      await solicitarSupabase(`course_students?${query}`, { method: "DELETE" })
+    }
     res.json({ mensaje: "Estudiante eliminado correctamente." })
   } catch (error) {
-    console.error("Error eliminando alumno de Supabase:", error)
-    res.status(500).json({ mensaje: "No se pudo eliminar el alumno de Supabase." })
+    console.error(`Error eliminando alumno${LOCAL_MODE ? " localmente" : " de Supabase"}:`, error)
+    res.status(500).json({
+      mensaje: LOCAL_MODE ? "No se pudo eliminar el alumno localmente." : "No se pudo eliminar el alumno de Supabase."
+    })
   }
 })
 
@@ -745,11 +911,15 @@ app.get("/api/tutorias", async (req, res) => {
       return res.status(403).json({ mensaje: "No tenés permiso para consultar las tutorías." })
     }
 
-    const tutorias = await solicitarSupabase(`tutorias?${query}`)
+    const tutorias = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("tutorias"))
+        .filter(tutoria => usuario.rol !== "profesor" || tutoria.teacher_email === usuario.email)
+        .sort((a, b) => `${a.scheduled_date} ${a.scheduled_time}`.localeCompare(`${b.scheduled_date} ${b.scheduled_time}`))
+      : await solicitarSupabase(`tutorias?${query}`)
     if (!Array.isArray(tutorias)) throw new Error("Supabase devolvió una lista de tutorías inválida.")
     res.json({ tutorias })
   } catch (error) {
-    console.error("Error cargando tutorías desde Supabase:", error)
+    console.error(`Error cargando tutorías${LOCAL_MODE ? " localmente" : " desde Supabase"}:`, error)
     res.status(error.status === 503 ? 503 : 500).json({
       mensaje: error.status === 503 ? error.message : "No se pudieron cargar las tutorías."
     })
@@ -801,43 +971,70 @@ app.post("/api/tutorias", async (req, res) => {
     }
 
     const alumnosQuery = new URLSearchParams({
-      select: "id,name",
+      select: "id,name,last_name",
       course_id: `eq.${cursoId}`,
       id: `in.(${idsUnicos.join(",")})`
     })
-    const alumnos = await solicitarSupabase(`course_students?${alumnosQuery}`)
+    const alumnos = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("course_students"))
+        .filter(alumno => alumno.course_id === cursoId && idsUnicos.includes(alumno.id))
+      : await solicitarSupabase(`course_students?${alumnosQuery}`)
     if (!Array.isArray(alumnos) || alumnos.length !== idsUnicos.length) {
       return res.status(400).json({ mensaje: "Todos los estudiantes citados deben pertenecer al curso seleccionado." })
     }
 
-    const tutorias = await solicitarSupabase("tutorias", {
-      method: "POST",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({
-        teacher_email: usuario.email,
-        course_id: cursoId,
-        subject: materia,
-        scheduled_date: fecha,
-        scheduled_time: hora
-      })
-    })
-    const tutoria = Array.isArray(tutorias) ? tutorias[0] : null
+    const tutoria = LOCAL_MODE
+      ? {
+          id: crypto.randomUUID(),
+          teacher_email: usuario.email,
+          course_id: cursoId,
+          subject: materia,
+          scheduled_date: fecha,
+          scheduled_time: hora,
+          created_at: new Date().toISOString()
+        }
+      : (await solicitarSupabase("tutorias", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            teacher_email: usuario.email,
+            course_id: cursoId,
+            subject: materia,
+            scheduled_date: fecha,
+            scheduled_time: hora
+          })
+        }))[0]
+    if (LOCAL_MODE) await almacenamientoLocal.insertRows("tutorias", [tutoria])
     if (!tutoria?.id) throw new Error("Supabase no devolvió la tutoría guardada.")
 
     try {
-      await solicitarSupabase("tutoria_students", {
-        method: "POST",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify(alumnos.map(alumno => ({
+      if (LOCAL_MODE) {
+        await almacenamientoLocal.insertRows("tutoria_students", alumnos.map(alumno => ({
+          id: crypto.randomUUID(),
           tutoria_id: tutoria.id,
           student_id: alumno.id,
-          student_name: alumno.name
+          student_name: `${alumno.name} ${alumno.last_name || ""}`.trim(),
+          attendance_status: "pendiente"
         })))
-      })
+      } else {
+        await solicitarSupabase("tutoria_students", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify(alumnos.map(alumno => ({
+            tutoria_id: tutoria.id,
+            student_id: alumno.id,
+            student_name: `${alumno.name} ${alumno.last_name || ""}`.trim()
+          })))
+        })
+      }
     } catch (error) {
       try {
-        const rollback = new URLSearchParams({ id: `eq.${tutoria.id}` })
-        await solicitarSupabase(`tutorias?${rollback}`, { method: "DELETE" })
+        if (LOCAL_MODE) {
+          await almacenamientoLocal.deleteRows("tutorias", fila => fila.id === tutoria.id)
+        } else {
+          const rollback = new URLSearchParams({ id: `eq.${tutoria.id}` })
+          await solicitarSupabase(`tutorias?${rollback}`, { method: "DELETE" })
+        }
       } catch (rollbackError) {
         console.error("No se pudo revertir la tutoría incompleta:", rollbackError)
       }
@@ -846,11 +1043,13 @@ app.post("/api/tutorias", async (req, res) => {
 
     res.status(201).json({ tutoria })
   } catch (error) {
-    console.error("Error creando tutoría en Supabase:", error)
+    console.error(`Error creando tutoría${LOCAL_MODE ? " localmente" : " en Supabase"}:`, error)
     res.status(error.status === 503 ? 503 : 500).json({
       mensaje: error.status === 503
         ? error.message
-        : "No se pudo guardar la tutoría. Verificá la conexión y las tablas de Supabase."
+        : LOCAL_MODE
+          ? "No se pudo guardar la tutoría localmente."
+          : "No se pudo guardar la tutoría. Verificá la conexión y las tablas de Supabase."
     })
   }
 })
@@ -867,8 +1066,12 @@ app.get("/api/tutorias/:tutoriaId", async (req, res) => {
       select: "id,teacher_email,course_id,subject,scheduled_date,scheduled_time,created_at",
       id: `eq.${req.params.tutoriaId}`
     })
-    const filas = await solicitarSupabase(`tutorias?${query}`)
-    const tutoria = Array.isArray(filas) ? filas[0] : null
+    const filas = LOCAL_MODE
+      ? await almacenamientoLocal.readTable("tutorias")
+      : await solicitarSupabase(`tutorias?${query}`)
+    const tutoria = LOCAL_MODE
+      ? filas.find(fila => fila.id === req.params.tutoriaId)
+      : Array.isArray(filas) ? filas[0] : null
     if (!tutoria) return res.status(404).json({ mensaje: "No se encontró esa tutoría." })
     if (
       !ROLES_ADMINISTRATIVOS.includes(usuario.rol) &&
@@ -882,7 +1085,11 @@ app.get("/api/tutorias/:tutoriaId", async (req, res) => {
       tutoria_id: `eq.${tutoria.id}`,
       order: "student_name.asc"
     })
-    const estudiantes = await solicitarSupabase(`tutoria_students?${asistentesQuery}`)
+    const estudiantes = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("tutoria_students"))
+        .filter(estudiante => estudiante.tutoria_id === tutoria.id)
+        .sort((a, b) => a.student_name.localeCompare(b.student_name))
+      : await solicitarSupabase(`tutoria_students?${asistentesQuery}`)
     if (!Array.isArray(estudiantes)) throw new Error("Supabase devolvió una lista de estudiantes inválida.")
     res.json({ tutoria, estudiantes })
   } catch (error) {
@@ -916,8 +1123,12 @@ app.patch("/api/tutorias/:tutoriaId/asistencia", async (req, res) => {
       select: "id,teacher_email",
       id: `eq.${req.params.tutoriaId}`
     })
-    const tutorias = await solicitarSupabase(`tutorias?${tutoriaQuery}`)
-    const tutoria = Array.isArray(tutorias) ? tutorias[0] : null
+    const tutorias = LOCAL_MODE
+      ? await almacenamientoLocal.readTable("tutorias")
+      : await solicitarSupabase(`tutorias?${tutoriaQuery}`)
+    const tutoria = LOCAL_MODE
+      ? tutorias.find(fila => fila.id === req.params.tutoriaId)
+      : Array.isArray(tutorias) ? tutorias[0] : null
     if (!tutoria) return res.status(404).json({ mensaje: "No se encontró esa tutoría." })
     if (!puedeGestionarTutoria(usuario, tutoria)) {
       return res.status(403).json({ mensaje: "Solo el profesor responsable o dirección pueden registrar asistencia." })
@@ -932,7 +1143,10 @@ app.patch("/api/tutorias/:tutoriaId/asistencia", async (req, res) => {
       tutoria_id: `eq.${tutoria.id}`,
       id: `in.(${ids.join(",")})`
     })
-    const participantes = await solicitarSupabase(`tutoria_students?${participantesQuery}`)
+    const participantes = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("tutoria_students"))
+        .filter(fila => fila.tutoria_id === tutoria.id && ids.includes(fila.id))
+      : await solicitarSupabase(`tutoria_students?${participantesQuery}`)
     if (!Array.isArray(participantes) || participantes.length !== ids.length) {
       return res.status(400).json({ mensaje: "La lista incluye estudiantes que no pertenecen a esta tutoría." })
     }
@@ -942,15 +1156,21 @@ app.patch("/api/tutorias/:tutoriaId/asistencia", async (req, res) => {
         id: `eq.${asistencia.id}`,
         tutoria_id: `eq.${tutoria.id}`
       })
-      return solicitarSupabase(`tutoria_students?${query}`, {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ attendance_status: asistencia.estado })
-      })
+      return LOCAL_MODE
+        ? almacenamientoLocal.updateRows(
+          "tutoria_students",
+          fila => fila.id === asistencia.id && fila.tutoria_id === tutoria.id,
+          { attendance_status: asistencia.estado }
+        )
+        : solicitarSupabase(`tutoria_students?${query}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ attendance_status: asistencia.estado })
+        })
     }))
     res.json({ mensaje: "La asistencia se guardó correctamente." })
   } catch (error) {
-    console.error("Error guardando asistencia en Supabase:", error)
+    console.error(`Error guardando asistencia${LOCAL_MODE ? " localmente" : " en Supabase"}:`, error)
     res.status(error.status === 503 ? 503 : 500).json({
       mensaje: error.status === 503 ? error.message : "No se pudo guardar la asistencia."
     })
@@ -1023,6 +1243,10 @@ app.post("/api/cambiar-contrasena", async (req, res) => {
   res.json({ mensaje: "Contraseña actualizada correctamente." })
 })
 
+app.use((req, res) => {
+  res.status(404).json({ mensaje: "No se encontró la ruta solicitada." })
+})
+
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error)
 
@@ -1035,4 +1259,7 @@ app.use((error, req, res, next) => {
   })
 })
 
-app.listen(PORT, () => console.log(`Servidor de recuperación ejecutándose en http://localhost:${PORT}`))
+app.listen(PORT, () => {
+  const modo = LOCAL_MODE ? "local" : "Supabase"
+  console.log(`Servidor (${modo}) ejecutándose en http://localhost:${PORT}`)
+})

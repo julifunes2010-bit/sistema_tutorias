@@ -23,3 +23,245 @@ body {
 a {
   text-decoration: none;
 }
+
+html[data-theme="claro"] {
+  color-scheme: light;
+}
+
+html[data-theme="oscuro"] {
+  color-scheme: dark;
+}
+
+svg[aria-hidden="true"] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}
+
+html[data-theme="oscuro"] body,
+html[data-theme="oscuro"] :is(
+  .home,
+  .courses-page,
+  .reports-page,
+  .settings-page,
+  .teachers-page,
+  .appointment-page,
+  .appointments-page,
+  .login-page,
+  .register-container,
+  .pagina,
+  .forgot-container
+) {
+  background-color: #111827;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] :is(
+  .sidebar,
+  .welcome,
+  .card,
+  .tutorias,
+  .tutoria,
+  .settings-card,
+  .profile-card,
+  .setting-row,
+  .report-card,
+  .information-card,
+  .teacher-card,
+  .request-card,
+  .create-card,
+  .appointment-form,
+  .appointments-list,
+  .appointment-card,
+  .details-card,
+  .courses-card,
+  .filters-card,
+  .table-container,
+  .footer,
+  .login-container,
+  .register-box,
+  .contenedor
+) {
+  background-color: #1f2937;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] :is(
+  .settings-page,
+  .reports-page,
+  .courses-page,
+  .home,
+  .teachers-page,
+  .appointment-page,
+  .appointments-page,
+  .login-page,
+  .register-container,
+  .pagina,
+  .forgot-container
+) :is(h1, h2, h3, p, label, strong, small, td, th, .hint, .page-header p, .setting-info p) {
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] input,
+html[data-theme="oscuro"] select,
+html[data-theme="oscuro"] textarea {
+  background-color: #111827;
+  border-color: #4b5563;
+  color: #f9fafb;
+}
+
+html[data-theme="oscuro"] input::placeholder,
+html[data-theme="oscuro"] textarea::placeholder {
+  color: #9ca3af;
+}
+
+html[data-theme="oscuro"] .menu-item {
+  color: #cbd5e1;
+}
+
+html[data-theme="oscuro"] .menu-item:hover,
+html[data-theme="oscuro"] .setting-row:hover {
+  background-color: #374151;
+}
+
+html[data-theme="oscuro"] .menu-item.active {
+  background-color: #374151;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] :is(.error, .courses-error, .error-message) {
+  color: #fca5a5;
+}
+
+html[data-theme="oscuro"] :is(.success, .correcto) {
+  color: #86efac;
+}
+
+html[data-theme="oscuro"] :is(
+  .folder-card,
+  .empty-state,
+  .profile-image,
+  .filter,
+  .attendance-row,
+  .setting-icon,
+  .avatar,
+  .student-avatar,
+  .course-icon,
+  .message:not(.error):not(.success),
+  .contact-button
+) {
+  background-color: #273449;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] :is(
+  .settings-page,
+  .reports-page,
+  .courses-page,
+  .home,
+  .teachers-page,
+  .appointment-page,
+  .appointments-page,
+  .login-page,
+  .register-container,
+  .pagina,
+  .forgot-container
+) :is(
+  .hint,
+  .page-header p,
+  .setting-info p,
+  .brand-subtitle,
+  .user small,
+  .alumno span,
+  .card span,
+  .footer-links span,
+  .footer-links a,
+  .time,
+  .menu-icon,
+  .contact-title,
+  .contact-info,
+  .copyright,
+  .course-name,
+  .contact,
+  .no-students,
+  .empty,
+  .profile-name,
+  .request-details time,
+  .tutoria-empty,
+  .subtitle,
+  .descripcion,
+  .register,
+  .footer-bottom,
+  .theme-options label
+) {
+  color: #9ca3af;
+}
+
+html[data-theme="oscuro"] :is(
+  .settings-page,
+  .reports-page,
+  .courses-page,
+  .home,
+  .teachers-page,
+  .appointment-page,
+  .appointments-page,
+  .login-page,
+  .register-container,
+  .pagina,
+  .forgot-container
+) :is(input, select, textarea) {
+  background-color: #111827;
+  border-color: #4b5563;
+  color: #f9fafb;
+}
+
+html[data-theme="oscuro"] :is(.settings-page, .reports-page, .courses-page, .home) .menu-item.active {
+  background-color: #374151;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] :is(.settings-page, .reports-page, .courses-page, .home) .menu-item:hover {
+  background-color: #374151;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] :is(.courses-page, .reports-page) :is(thead, th) {
+  background-color: #273449;
+}
+
+html[data-theme="oscuro"] .courses-page tbody tr:hover,
+html[data-theme="oscuro"] .home .tutoria:hover {
+  background-color: #273449;
+}
+
+html[data-theme="oscuro"] .settings-page .action-button {
+  background-color: #1f2937;
+  border-color: #6366f1;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] :is(.login-page, .register-container) :is(a, .logo-container span) {
+  color: #a5b4fc;
+}
+
+html[data-theme="oscuro"] :is(.message.error, .courses-error, .teachers-page .error) {
+  background-color: #3f1d24;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+
+html[data-theme="oscuro"] :is(.message.success, .teachers-page .success) {
+  background-color: #123524;
+  border-color: #166534;
+  color: #bbf7d0;
+}
+
+html[data-theme="oscuro"] .register-container :is(.error, .correcto) {
+  color: #fecaca !important;
+}
+
+html[data-theme="oscuro"] .register-container .correcto {
+  color: #bbf7d0 !important;
+}

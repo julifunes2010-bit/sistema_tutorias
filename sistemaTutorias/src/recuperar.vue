@@ -7,7 +7,7 @@
         <p class="descripcion">Ingresá tu correo institucional para continuar.</p>
         <div class="campo">
           <label for="correo">Correo institucional</label>
-          <input id="correo" v-model="correo" type="email" placeholder="ejemplo@escuelasproa.edu.ar" @keyup.enter="enviarCodigo">
+          <input id="correo" v-model="correo" type="email" placeholder="Correo institucional" @keyup.enter="enviarCodigo">
         </div>
         <button class="boton" :disabled="cargando" @click="enviarCodigo">{{ cargando ? 'Enviando...' : 'Enviar código' }}</button>
       </div>

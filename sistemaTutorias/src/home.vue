@@ -18,41 +18,54 @@
 
         <!-- Home -->
         <a href="#" class="menu-item active">
-          <span class="icon">⌂</span>
+          <span class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="m3 10 9-7 9 7" />
+              <path d="M5 9v12h14V9M9 21v-7h6v7" />
+            </svg>
+          </span>
           <span>Inicio</span>
         </a>
 
-        <!-- Estas páginas las pueden desarrollar tus compañeros -->
         <router-link to="/nueva-citacion" class="menu-item">
-          <span class="icon">＋</span>
+          <span class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v8M8 12h8" />
+            </svg>
+          </span>
           <span>Nueva citación</span>
         </router-link>
 
         <router-link to="/mis-citaciones" class="menu-item">
-          <span class="icon">▣</span>
+          <span class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="5" y="4" width="14" height="17" rx="2" />
+              <path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5" />
+            </svg>
+          </span>
           <span>Mis citaciones</span>
         </router-link>
 
 
         <router-link to="/cursos" class="menu-item">
-          <span class="icon">▤</span>
+          <span class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" />
+              <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
+            </svg>
+          </span>
           <span>Cursos</span>
         </router-link>
-
-
-        <a href="#" class="menu-item">
-          <span class="icon">◷</span>
-          <span>Horarios de tutoría</span>
-        </a>
-
-        <router-link to="/reportes" class="menu-item">
-          <span class="icon">📊</span>
-            <span>Reportes</span>
-        </router-link>
-
-        
         <router-link to="/setting" class="menu-item">
-          <span class="icon">⚙</span>
+          <span class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+              <circle cx="8" cy="6" r="2" fill="currentColor" />
+              <circle cx="16" cy="12" r="2" fill="currentColor" />
+              <circle cx="10" cy="18" r="2" fill="currentColor" />
+            </svg>
+          </span>
           <span>Configuración</span>
         </router-link>
 
@@ -73,14 +86,18 @@
         </div>
 
         <div class="user-area">
-          <span class="notification">🔔</span>
-
           <div class="user">
-            <div class="avatar">👤</div>
+            <div class="avatar">
+              <img v-if="perfil?.foto" :src="perfil.foto" alt="Foto de perfil">
+              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+            </div>
 
             <div>
-              <strong>{{ usuario?.email || "Usuario" }}</strong>
-              <small>{{ usuario?.rol || "Cuenta" }}</small>
+              <strong>{{ perfil?.nombre || usuario?.email || "Usuario" }}</strong>
+              <small>{{ perfil?.nombre ? `${usuario?.email} · ${usuario?.rol}` : usuario?.rol || "Cuenta" }}</small>
             </div>
           </div>
         </div>
@@ -92,7 +109,7 @@
       <section class="welcome">
 
         <div>
-          <h2>¡Hola! 👋</h2>
+          <h2>¡Hola!</h2>
 
           <p>
             Bienvenido al sistema de tutorías.
@@ -103,160 +120,6 @@
       </section>
 
 
-      <!-- TARJETAS -->
-      <section class="cards">
-
-        <div class="card">
-
-          <div class="card-icon">
-            📅
-          </div>
-
-          <div>
-            <span>Próximas tutorías</span>
-            <h3>2</h3>
-          </div>
-
-        </div>
-
-
-        <div class="card">
-
-          <div class="card-icon">
-            👥
-          </div>
-
-          <div>
-            <span>Estudiantes citados</span>
-            <h3>8</h3>
-          </div>
-
-        </div>
-
-
-        <div class="card">
-
-          <div class="card-icon">
-            📚
-          </div>
-
-          <div>
-            <span>Tutorías realizadas</span>
-            <h3>15</h3>
-          </div>
-
-        </div>
-
-      </section>
-
-
-      <!-- PRÓXIMAS TUTORÍAS -->
-      <section class="section">
-
-        <div class="section-header">
-          <h2>Próximas tutorías</h2>
-
-          <router-link to="/mis-citaciones" class="section-link">
-            Ver todas
-          </router-link>
-        </div>
-
-        <div class="tutorias">
-          <p v-if="cargandoTutorias" class="tutoria-empty">Cargando tutorías...</p>
-          <p v-else-if="errorTutorias" class="tutoria-empty error">{{ errorTutorias }}</p>
-          <p v-else-if="proximasTutorias.length === 0" class="tutoria-empty">
-            No tenés tutorías próximas.
-          </p>
-          <button
-            v-for="tutoria in proximasTutorias"
-            :key="tutoria.id"
-            type="button"
-            class="tutoria"
-            @click="abrirTutoria(tutoria)"
-          >
-            <div class="fecha">
-              <strong>{{ formatearFecha(tutoria.scheduled_date) }}</strong>
-              <span>{{ tutoria.course_id }} año</span>
-            </div>
-
-            <div class="hora">
-              <strong>{{ tutoria.scheduled_time.slice(0, 5) }} hs</strong>
-            </div>
-
-            <div class="alumno">
-              <div class="student-avatar">
-                📚
-              </div>
-              <div>
-                <strong>{{ tutoria.subject }}</strong>
-                <span>{{ tutoria.teacher_email }}</span>
-              </div>
-            </div>
-          </button>
-        </div>
-
-      </section>
-
-
-      <!-- NOTIFICACIONES -->
-      <section class="section">
-
-        <div class="section-header">
-          <h2>Notificaciones</h2>
-
-          <button>
-            Ver todas
-          </button>
-        </div>
-
-
-        <div class="notifications">
-
-          <div class="notification-item">
-
-            <div class="notification-icon">
-              🔔
-            </div>
-
-            <div class="notification-text">
-              <strong>Nueva citación</strong>
-
-              <p>
-                Se agregó una nueva tutoría.
-              </p>
-            </div>
-
-            <span class="time">
-              Hace 10 min
-            </span>
-
-          </div>
-
-
-          <div class="notification-item">
-
-            <div class="notification-icon">
-              📅
-            </div>
-
-            <div class="notification-text">
-              <strong>Próxima tutoría</strong>
-
-              <p>
-                Tenés una tutoría programada para hoy.
-              </p>
-            </div>
-
-            <span class="time">
-              Hace 1 h
-            </span>
-
-          </div>
-
-        </div>
-
-      </section>
-
     </main>
 
   </div>
@@ -264,12 +127,28 @@
 </template>
 
 <script>
-const API = "http://localhost:3000/api"
-
 function leerUsuarioActual() {
   try {
     return JSON.parse(localStorage.getItem("usuario") || "null")
   } catch {
+    return null
+  }
+}
+
+function leerPerfilPersonalizado(email) {
+  if (!email) return null
+
+  try {
+    const guardado = localStorage.getItem(`perfilPersonalizado:${email.toLowerCase()}`)
+    if (!guardado) return null
+
+    const perfil = JSON.parse(guardado)
+    if (perfil.foto && !/^data:image\/(?:jpeg|png|webp);base64,/.test(perfil.foto)) {
+      throw new Error("El formato de la foto de perfil no es válido.")
+    }
+    return perfil
+  } catch (error) {
+    console.error("No se pudo leer el perfil personalizado:", error)
     return null
   }
 }
@@ -279,60 +158,12 @@ export default {
   name: "Home",
 
   data() {
+    const usuario = leerUsuarioActual()
     return {
-      usuario: leerUsuarioActual(),
-      tutorias: [],
-      cargandoTutorias: true,
-      errorTutorias: ""
-    }
-  },
-
-  computed: {
-    proximasTutorias() {
-      const fechaActual = new Date()
-      fechaActual.setMinutes(fechaActual.getMinutes() - fechaActual.getTimezoneOffset())
-      const hoy = fechaActual.toISOString().slice(0, 10)
-      return this.tutorias.filter(tutoria => tutoria.scheduled_date >= hoy).slice(0, 5)
-    }
-  },
-
-  created() {
-    this.cargarTutorias()
-  },
-
-  methods: {
-    async cargarTutorias() {
-      const token = localStorage.getItem("sessionToken")
-      this.cargandoTutorias = true
-      this.errorTutorias = ""
-      try {
-        const respuesta = await fetch(`${API}/tutorias`, {
-          headers: { Authorization: `Bearer ${token}` }
-        })
-        const datos = await respuesta.json()
-        if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudieron cargar las tutorías.")
-        this.tutorias = datos.tutorias
-      } catch (error) {
-        this.errorTutorias = error.message || "No se pudieron cargar las tutorías."
-      } finally {
-        this.cargandoTutorias = false
-      }
-    },
-
-    formatearFecha(fecha) {
-      const [ano, mes, dia] = fecha.split("-").map(Number)
-      return new Date(ano, mes - 1, dia).toLocaleDateString("es-AR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long"
-      })
-    },
-
-    abrirTutoria(tutoria) {
-      this.$router.push({ name: "MisCitaciones", query: { tutoria: tutoria.id } })
+      usuario,
+      perfil: leerPerfilPersonalizado(usuario?.email)
     }
   }
-
 }
 
 </script>
@@ -528,12 +359,6 @@ export default {
   gap: 25px;
 }
 
-.notification {
-  font-size: 21px;
-
-  cursor: pointer;
-}
-
 .user {
   display: flex;
 
@@ -553,6 +378,22 @@ export default {
   background: #e8e9ef;
 
   border-radius: 50%;
+  overflow: hidden;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.avatar span {
+  line-height: 1;
 }
 
 .user strong {
@@ -604,291 +445,6 @@ export default {
 
 
 /* =========================
-   CARDS
-========================= */
-
-.cards {
-  display: grid;
-
-  grid-template-columns:
-    repeat(3, 1fr);
-
-  gap: 20px;
-
-  margin-bottom: 35px;
-}
-
-.card {
-  background: white;
-
-  border: 1px solid #e4e6eb;
-
-  border-radius: 12px;
-
-  padding: 20px;
-
-  display: flex;
-
-  align-items: center;
-
-  gap: 15px;
-}
-
-.card-icon {
-  width: 50px;
-  height: 50px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  background: #eef0ff;
-
-  border-radius: 10px;
-
-  font-size: 22px;
-}
-
-.card span {
-  display: block;
-
-  color: #777;
-
-  font-size: 13px;
-}
-
-.card h3 {
-  margin: 5px 0 0;
-
-  font-size: 26px;
-}
-
-
-/* =========================
-   SECTIONS
-========================= */
-
-.section {
-  margin-bottom: 35px;
-}
-
-.section-header {
-  display: flex;
-
-  justify-content: space-between;
-  align-items: center;
-
-  margin-bottom: 15px;
-}
-
-.section-header h2 {
-  margin: 0;
-
-  font-size: 19px;
-}
-
-.section-header button {
-  border: none;
-
-  background: transparent;
-
-  color: #4352c7;
-
-  font-weight: bold;
-
-  cursor: pointer;
-}
-
-
-/* =========================
-   TUTORÍAS
-========================= */
-
-.tutorias {
-  background: white;
-
-  border: 1px solid #e4e6eb;
-
-  border-radius: 12px;
-
-  overflow: hidden;
-}
-
-.tutoria {
-  min-height: 90px;
-
-  display: grid;
-
-  grid-template-columns:
-    180px 120px 1fr;
-
-  align-items: center;
-
-  padding: 15px 25px;
-
-  border-bottom: 1px solid #eeeeee;
-
-  width: 100%;
-  border-top: 0;
-  border-left: 0;
-  border-right: 0;
-  background: white;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.tutoria:hover {
-  background: #fafbff;
-}
-
-.tutoria:last-child {
-  border-bottom: none;
-}
-
-.fecha {
-  display: flex;
-
-  flex-direction: column;
-
-  gap: 5px;
-}
-
-.fecha span {
-  color: #777;
-
-  font-size: 13px;
-}
-
-.hora {
-  color: #4352c7;
-}
-
-.alumno {
-  display: flex;
-
-  align-items: center;
-
-  gap: 12px;
-}
-
-.student-avatar {
-  width: 40px;
-  height: 40px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  background: #eef0f4;
-
-  border-radius: 50%;
-}
-
-.alumno strong {
-  display: block;
-
-  font-size: 14px;
-}
-
-.alumno span {
-  display: block;
-
-  margin-top: 3px;
-
-  color: #777;
-
-  font-size: 12px;
-}
-
-
-/* =========================
-   NOTIFICACIONES
-========================= */
-
-.notifications {
-  background: white;
-
-  border: 1px solid #e4e6eb;
-
-  border-radius: 12px;
-
-  overflow: hidden;
-}
-
-.notification-item {
-  display: flex;
-
-  align-items: center;
-
-  gap: 15px;
-
-  padding: 17px 20px;
-
-  border-bottom: 1px solid #eeeeee;
-}
-
-.notification-item:last-child {
-  border-bottom: none;
-}
-
-.notification-icon {
-  width: 40px;
-  height: 40px;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  background: #eef0ff;
-
-  border-radius: 50%;
-}
-
-.notification-text {
-  flex: 1;
-}
-
-.notification-text strong {
-  font-size: 14px;
-}
-
-.notification-text p {
-  margin: 4px 0 0;
-
-  color: #777;
-
-  font-size: 13px;
-}
-
-.time {
-  color: #999;
-
-  font-size: 11px;
-}
-
-.section-link {
-  border: 0;
-  background: transparent;
-  color: #4352c7;
-  font-weight: bold;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.tutoria-empty {
-  margin: 0;
-  padding: 22px;
-  color: #777;
-}
-
-.tutoria-empty.error {
-  color: #b42318;
-}
-
-
-/* =========================
    RESPONSIVE
 ========================= */
 
@@ -914,16 +470,6 @@ export default {
     margin-left: 70px;
 
     padding: 25px;
-  }
-
-  .cards {
-    grid-template-columns: 1fr;
-  }
-
-  .tutoria {
-    grid-template-columns: 1fr;
-
-    gap: 10px;
   }
 
 }

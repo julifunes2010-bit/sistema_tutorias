@@ -4,7 +4,6 @@ import Setting from "../Setting.vue"
 import Login from "../login.vue"
 import Home from "../home.vue"
 import register from "../register.vue"
-import reports from "../reports.vue"
 import recuperar from "../recuperar.vue"
 import cursos from "../cursos.vue"
 import EnviarGmail from "../Enviar-Gmail.vue"
@@ -19,7 +18,6 @@ const router = createRouter({
     { path: "/", name: "Login", component: Login },
     { path: "/home", name: "Home", component: Home },
     { path: "/register", name: "Register", component: register },
-    { path: "/reportes", name: "Reports", component: reports },
     { path: "/recuperar", name: "Recuperar", component: recuperar },
     { path: "/cursos", name: "Cursos", component: cursos },
     { path: "/profesores", name: "Profesores", component: Profesores },

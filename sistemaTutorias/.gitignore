@@ -18,6 +18,7 @@ coverage
 .env
 .env.*
 !.env.example
+/backend/local-data.json
 
 # Editor directories and files
 .vscode/*

@@ -6,8 +6,11 @@
   "scripts": {
     "dev": "vite",
     "server": "node backend/server.js",
+    "server:local": "node backend/server.js --local",
+    "create:local-admin": "node backend/create-local-admin.js",
     "migrate:users": "node backend/migrate-users-to-supabase.js",
     "build": "vite build",
+    "test": "node --test",
     "preview": "vite preview"
   },
   "dependencies": {

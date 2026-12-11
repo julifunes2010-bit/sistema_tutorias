@@ -6,10 +6,22 @@
 
       <form @submit.prevent="enviarCodigo">
         <label for="email">Correo institucional</label>
-        <input id="email" v-model="email" type="email" placeholder="ejemplo@escuelasproa.edu.ar" required />
+        <input id="email" v-model="email" type="email" placeholder="Correo institucional" required />
 
-        <p v-if="error" class="error">⚠ {{ error }}</p>
-        <p v-if="mensaje" class="success">✓ {{ mensaje }}</p>
+        <p v-if="error" class="error">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="m12 3 10 18H2L12 3Z" />
+            <path d="M12 9v5M12 17h.01" />
+          </svg>
+          {{ error }}
+        </p>
+        <p v-if="mensaje" class="success">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="m8 12 2.5 2.5L16 9" />
+          </svg>
+          {{ mensaje }}
+        </p>
 
         <button type="submit" :disabled="cargando">
           {{ cargando ? 'ENVIANDO...' : 'ENVIAR CÓDIGO' }}
@@ -84,6 +96,7 @@ input:focus { outline:none; border-color:#00f7ff; box-shadow:0 0 5px #00f7ff,0 0
 button { margin-top:22px; padding:13px; border:1px solid #00f7ff; border-radius:8px; background:transparent; color:#00f7ff; font-weight:bold; cursor:pointer; transition:.25s; }
 button:hover:not(:disabled) { background:#00f7ff; color:#020308; box-shadow:0 0 10px #00f7ff,0 0 25px #00f7ff; }
 button:disabled { opacity:.5; cursor:not-allowed; }
+.error,.success { display:flex; align-items:center; gap:8px; }
 .error { color:#ff3978; font-size:13px; margin-top:10px; }
 .success { color:#00ff9d; font-size:13px; margin-top:10px; }
 .back-button { width:100%; border-color:#a855f7; color:#c084fc; }

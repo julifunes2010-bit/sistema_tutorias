@@ -5,7 +5,22 @@
         <h1>Nueva tutoría</h1>
         <p>Creá una tutoría usando solo tus cursos y materias asignados.</p>
       </div>
-      <router-link :to="{ name: 'MisCitaciones' }" class="secondary-link">Mis tutorías</router-link>
+      <div class="header-actions">
+        <router-link
+          v-if="esAdministrador || usuario?.rol === 'profesor'"
+          to="/home"
+          class="secondary-link"
+        >
+          Volver al inicio
+        </router-link>
+        <router-link
+          v-if="usuario?.rol === 'profesor'"
+          :to="{ name: 'MisCitaciones' }"
+          class="secondary-link"
+        >
+          Mis tutorías
+        </router-link>
+      </div>
     </header>
 
     <p v-if="mensajeError" class="message error" role="alert">{{ mensajeError }}</p>
@@ -55,7 +70,7 @@
         <div v-else class="student-options">
           <label v-for="estudiante in estudiantesDisponibles" :key="estudiante.id">
             <input v-model="estudianteIds" type="checkbox" :value="estudiante.id">
-            {{ estudiante.nombre }}
+            {{ [estudiante.nombre, estudiante.apellido].filter(Boolean).join(" ") }}
           </label>
         </div>
       </fieldset>
@@ -70,6 +85,7 @@
 
 <script>
 const API = "http://localhost:3000/api"
+const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 
 async function solicitarApi(ruta, opciones = {}) {
   const token = localStorage.getItem("sessionToken")
@@ -121,7 +137,7 @@ export default {
       materia: "",
       fecha: obtenerFechaActual(),
       fechaActual: obtenerFechaActual(),
-      hora: "",
+      hora: "07:30",
       estudianteIds: [],
       cargando: true,
       cargandoAlumnos: false,
@@ -131,6 +147,10 @@ export default {
   },
 
   computed: {
+    esAdministrador() {
+      return ROLES_ADMINISTRATIVOS.includes(this.usuario?.rol)
+    },
+
     estudiantesDisponibles() {
       return this.alumnosPorCurso[this.cursoId] || []
     }
@@ -206,6 +226,12 @@ export default {
   justify-content: space-between;
   gap: 20px;
   margin-bottom: 24px;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 h1 {

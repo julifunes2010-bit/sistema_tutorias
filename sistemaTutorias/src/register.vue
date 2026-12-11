@@ -6,7 +6,7 @@
 
       <form @submit.prevent="registrarse">
         <label for="email">Correo institucional</label>
-        <input id="email" type="email" v-model="email" placeholder="ejemplo@escuelasproa.edu.ar" required />
+        <input id="email" type="email" v-model="email" placeholder="Tu correo institucional" required />
         <p v-if="email && !esCorreoInstitucional" class="error">Debes utilizar un correo institucional.</p>
 
         <label for="password">Contraseña</label>
@@ -15,20 +15,26 @@
         <label for="confirmPassword">Confirmar contraseña</label>
         <input id="confirmPassword" type="password" v-model="confirmPassword" placeholder="Repetí tu contraseña" required />
 
-        <label for="rol">Seleccioná tu rol</label>
-        <select id="rol" v-model="rol" required>
+        <label v-if="!modoLocal" for="rol">Seleccioná tu rol</label>
+        <select v-if="!modoLocal" id="rol" v-model="rol" required>
           <option value="director">Director</option>
           <option value="preceptor">Preceptor</option>
           <option value="coordinador">Coordinador</option>
           <option value="secretario">Secretario</option>
           <option value="profesor">Profesor</option>
         </select>
-        <p class="role-notice">Tu cuenta se creará cuando dirección apruebe la solicitud.</p>
+        <p class="role-notice">
+          {{ modoLocal
+            ? "En modo local, las cuentas de profesor se activan al instante. Las cuentas administrativas las crea dirección."
+            : "Tu cuenta se creará cuando dirección apruebe la solicitud." }}
+        </p>
 
         <p v-if="error" class="error">{{ error }}</p>
         <p v-if="correcto" class="correcto">{{ correcto }}</p>
 
-        <button type="submit" :disabled="cargando">{{ cargando ? 'Enviando solicitud...' : 'Registrarse' }}</button>
+        <button type="submit" :disabled="cargando || cargandoModo">
+          {{ cargandoModo ? 'Conectando...' : cargando ? (modoLocal ? 'Creando cuenta...' : 'Enviando solicitud...') : 'Registrarse' }}
+        </button>
       </form>
 
       <div class="login-link">
@@ -40,7 +46,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue"
+import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
 
 const API = "http://localhost:3000/api"
@@ -52,8 +58,25 @@ const rol = ref("profesor")
 const error = ref("")
 const correcto = ref("")
 const cargando = ref(false)
+const cargandoModo = ref(true)
+const modoLocal = ref(false)
 
 const esCorreoInstitucional = computed(() => /^[a-zA-Z0-9._%+-]+@escuelasproa\.edu\.ar$/.test(email.value.trim()))
+
+onMounted(async () => {
+  try {
+    const respuesta = await fetch(`${API}/health`)
+    const datos = await respuesta.json()
+    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo consultar el servidor.")
+    modoLocal.value = datos.modo === "local"
+  } catch (e) {
+    error.value = e instanceof TypeError
+      ? "No se pudo conectar con el servidor. Verificá que esté iniciado."
+      : e.message || "No se pudo consultar el servidor."
+  } finally {
+    cargandoModo.value = false
+  }
+})
 
 async function registrarse() {
   error.value = ""
@@ -72,13 +95,13 @@ async function registrarse() {
       body: JSON.stringify({ email: correo, password: password.value, rol: rol.value })
     })
     const datos = await respuesta.json().catch(() => ({}))
-    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo enviar la solicitud.")
-    correcto.value = "Solicitud enviada a escuelaproa1@gmail.com. Podrás iniciar sesión cuando dirección apruebe tu cuenta."
+    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo crear la cuenta.")
+    correcto.value = datos.mensaje || "La cuenta se creó correctamente."
     setTimeout(() => router.push("/"), 2500)
   } catch (e) {
     error.value = e instanceof TypeError
       ? "No se pudo conectar con el servidor. Verificá que esté iniciado."
-      : e.message || "No se pudo enviar la solicitud."
+      : e.message || "No se pudo crear la cuenta."
   } finally {
     cargando.value = false
   }
