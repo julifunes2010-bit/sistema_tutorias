@@ -74,10 +74,7 @@
 
             <div class="campo">
               <label for="materia">Materia</label>
-              <select id="materia" v-model="materia" required>
-                <option value="" disabled>Seleccioná la materia</option>
-                <option v-for="opcion in materiasDisponibles" :key="opcion" :value="opcion">{{ opcion }}</option>
-              </select>
+              <input id="materia" type="text" :value="materia || 'Cargando materia…'" readonly required>
             </div>
 
             <div class="campo">
@@ -148,7 +145,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { supabase } from "./lib/supabase.js"
 import { readUserJson, writeUserJson } from "./lib/userStorage.js"
@@ -158,6 +155,7 @@ const router = useRouter()
 
 const ano = ref("")
 const materia = ref("")
+const docenteActual = ref("")
 const estudiante = ref("")
 const fecha = ref("")
 const hora = ref("")
@@ -176,20 +174,6 @@ const materiasDisponibles = [
   "Química",
   "Ciudadanía y Participación"
 ]
-// Los tres últimos docentes son nombres ficticios de ejemplo.
-const docentesPorMateria = {
-  Física: "Julián David Osurak",
-  Historia: "María Celeste Ruiz",
-  Psicología: "Sergio Andrés Alepuz",
-  Matemática: "Alejandro Javier Calveyra",
-  "Lengua y Literatura": "María Micaela Sacchi",
-  "T.I.A. e Inglés": "Cecilia Laura Villaverde",
-  Geografía: "Marisa del Carmen Agüero",
-  "Educación Física": "Marianela Bianculli",
-  Biología: "Camila Sosa",
-  Química: "Nicolás Pereyra",
-  "Ciudadanía y Participación": "Luciana Ferreyra"
-}
 const nombresPorCurso = {
   "1° Año": ["Sofía", "Mateo", "Valentina", "Benjamín"],
   "2° Año": ["Martina", "Joaquín", "Camila", "Thiago"],
@@ -212,8 +196,28 @@ const fechaFormateada = computed(() => {
     .format(new Date(`${fecha.value}T00:00:00`))
 })
 
-const docenteActual = computed(() => docentesPorMateria[materia.value] || "")
 const estudiantesDisponibles = ref([])
+
+onMounted(async () => {
+  const { data, error } = await supabase.auth.getUser()
+  if (error || !data.user) {
+    mensaje.value = "Tu sesión venció. Iniciá sesión de nuevo para crear una citación."
+    return
+  }
+
+  const metadata = data.user.user_metadata || {}
+  const nombre = metadata.profile_nombre || metadata.full_name || data.user.email?.split("@")[0] || "Docente"
+  docenteActual.value = [nombre, metadata.profile_apellido].filter(Boolean).join(" ")
+
+  const materiaGuardada = readUserJson(data.user.id, "materia-asignada", "")
+  if (materiasDisponibles.includes(materiaGuardada)) {
+    materia.value = materiaGuardada
+    return
+  }
+
+  materia.value = materiasDisponibles[Math.floor(Math.random() * materiasDisponibles.length)]
+  writeUserJson(data.user.id, "materia-asignada", materia.value)
+})
 
 function generarEstudiantes(curso, cantidad = 10) {
   const nombres = nombresPorCurso[curso] || []
