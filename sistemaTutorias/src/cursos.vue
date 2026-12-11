@@ -20,10 +20,11 @@
           <span>Inicio</span>
         </router-link>
 
-        <router-link to="/nueva-citacion" class="menu-item">
+        <ProfessorAppointmentLink class="menu-item">
           <span class="menu-icon plus">+</span>
           <span>Nueva citación</span>
-        </router-link>
+        </ProfessorAppointmentLink>
+        <RoleManagementLink><span class="menu-icon">⚙</span><span>Gestión</span></RoleManagementLink>
 
         <router-link to="/mis-citaciones" class="menu-item">
           <span class="menu-icon">▣</span>
@@ -132,12 +133,13 @@
                 <td><span class="turno">{{ curso.turno }}</span></td>
                 <td>{{ curso.docente }}</td>
                 <td class="contact">
-                  <a :href="`tel:${curso.contacto.replace(/\\s/g, '')}`">{{ curso.contacto }}</a>
+                  <a v-if="curso.contacto" :href="`mailto:${curso.contacto}`">{{ curso.contacto }}</a>
+                  <span v-else>Sin asignar</span>
                 </td>
               </tr>
 
-              <tr v-if="cursosFiltrados.length === 0">
-                <td colspan="5" class="empty">No se encontraron cursos.</td>
+              <tr v-if="cargando || error || cursosFiltrados.length === 0">
+                <td colspan="5" class="empty">{{ cargando ? "Cargando cursos…" : error || "No se encontraron cursos." }}</td>
               </tr>
             </tbody>
           </table>
@@ -159,10 +161,13 @@
 
 <script>
 import RoleCourseLink from "./components/RoleCourseLink.vue"
+import RoleManagementLink from "./components/RoleManagementLink.vue"
+import ProfessorAppointmentLink from "./components/ProfessorAppointmentLink.vue"
+import { supabase } from "./lib/supabase.js"
 
 export default {
   name: "Cursos",
-  components: { RoleCourseLink },
+  components: { RoleCourseLink, RoleManagementLink, ProfessorAppointmentLink },
 
   data() {
     return {
@@ -170,12 +175,35 @@ export default {
       anoSeleccionado: "Todos",
       busqueda: "",
       ordenSeleccionado: "curso",
-      cursos: [
-        { id: 1, nombre: "1ro", ano: "2026", turno: "Mañana", docente: "Docente 1", contacto: "3548 32-0643" },
-        { id: 2, nombre: "2do", ano: "2026", turno: "Tarde", docente: "Docente 2", contacto: "3548 32-0643" },
-        { id: 3, nombre: "3ro", ano: "2026", turno: "Mañana", docente: "Docente 3", contacto: "3548 32-0643" },
-        { id: 4, nombre: "4to", ano: "2026", turno: "Mañana", docente: "Docente 4", contacto: "3548 32-0643" }
-      ]
+      cursos: [],
+      cargando: true,
+      error: ""
+    }
+  },
+
+  async mounted() {
+    try {
+      const { data, error } = await supabase
+        .from("courses")
+        .select("id,name,school_year,division,shift,teacher_directory(full_name,email)")
+        .order("school_year")
+        .order("division")
+      if (error) throw error
+      this.cursos = (data || []).map(curso => ({
+        id: curso.id,
+        nombre: `${curso.name} ${curso.division}`,
+        baseNombre: curso.name,
+        ano: `${curso.school_year}° Año`,
+        turno: curso.shift,
+        docente: curso.teacher_directory?.full_name || "Docente sin asignar",
+        contacto: curso.teacher_directory?.email || ""
+      }))
+    } catch (error) {
+      this.error = error?.code === "42P01" || error?.code === "PGRST205"
+        ? "Todavía no se configuró el catálogo compartido de cursos."
+        : "No se pudieron cargar los cursos. Verificá tu sesión y los permisos."
+    } finally {
+      this.cargando = false
     }
   },
 
@@ -185,7 +213,7 @@ export default {
       this.cursos.forEach(curso => {
         const valor = curso.nombre.split(" ")[0]
         if (!cursos.has(valor)) {
-          cursos.set(valor, { valor, etiqueta: `${valor} año` })
+          cursos.set(valor, { valor, etiqueta: valor })
         }
       })
       return Array.from(cursos.values())
@@ -207,7 +235,7 @@ export default {
           .join(" ")
           .toLowerCase()
           .includes(texto)
-        const coincideCurso = this.cursoSeleccionado === "Todos" || curso.nombre.toLowerCase().startsWith(this.cursoSeleccionado.toLowerCase())
+        const coincideCurso = this.cursoSeleccionado === "Todos" || curso.baseNombre.toLowerCase() === this.cursoSeleccionado.toLowerCase()
         const coincideAno = this.anoSeleccionado === "Todos" || curso.ano === this.anoSeleccionado
         return coincideBusqueda && coincideCurso && coincideAno
       })

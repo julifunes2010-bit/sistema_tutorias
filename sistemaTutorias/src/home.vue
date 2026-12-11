@@ -23,10 +23,11 @@
         </router-link>
 
         <!-- Nueva citación -->
-        <router-link to="/nueva-citacion" class="menu-item">
+        <ProfessorAppointmentLink class="menu-item">
           <span class="icon">＋</span>
           <span>Nueva citación</span>
-        </router-link>
+        </ProfessorAppointmentLink>
+        <RoleManagementLink><span class="icon">⚙</span><span>Gestión</span></RoleManagementLink>
 
         <!-- Mis citaciones -->
         <router-link to="/mis-citaciones" class="menu-item">
@@ -69,12 +70,13 @@
       </header>
 
       <p v-if="mensajeAcceso" class="role-warning" role="status">{{ mensajeAcceso }}</p>
+      <p v-if="mensajeDatos" class="role-warning" role="status">{{ mensajeDatos }}</p>
 
       <!-- BIENVENIDA -->
       <section class="welcome">
 
         <div>
-          <h2>Hola, Profe {{ perfilNombre }}</h2>
+          <h2>Hola{{ etiquetaRol ? `, ${etiquetaRol}` : "" }} {{ perfilNombre }}</h2>
 
           <p>
             Bienvenido al sistema de tutorías.
@@ -135,7 +137,7 @@
             </div>
           </div>
         </div>
-        <p v-else class="sin-tutorias">No tenés tutorías próximas. <router-link to="/nueva-citacion">Agendá una</router-link>.</p>
+        <p v-else class="sin-tutorias">{{ puedeCrearCitas ? 'No tenés tutorías próximas. ' : 'No tenés tutorías próximas.' }}<ProfessorAppointmentLink v-if="puedeCrearCitas">Agendá una</ProfessorAppointmentLink></p>
 
       </section>
 
@@ -150,28 +152,59 @@
 import { useRouter } from "vue-router"
 import ProfileEditor from "./components/ProfileEditor.vue"
 import RoleCourseLink from "./components/RoleCourseLink.vue"
+import RoleManagementLink from "./components/RoleManagementLink.vue"
+import ProfessorAppointmentLink from "./components/ProfessorAppointmentLink.vue"
 import { supabase } from "./lib/supabase.js"
-import { readUserJson } from "./lib/userStorage.js"
+import { getRoleForUser, roleCanCreateAppointments } from "./lib/roles.js"
 
 export default {
   name: "Home",
   // En Inicio se registra el acceso al editor; no se monta en las demás pantallas.
-  components: { ProfileEditor, RoleCourseLink },
+  components: { ProfileEditor, RoleCourseLink, RoleManagementLink, ProfessorAppointmentLink },
 
   data() {
-    return { perfilNombre: "Docente", userId: "", mensajeAcceso: "" }
+    return { perfilNombre: "Docente", etiquetaRol: "", mensajeAcceso: "", mensajeDatos: "", puedeCrearCitas: false, citaciones: [] }
   },
 
   async mounted() {
     if (this.$route.query.accesoDenegado === "cursos") {
-      this.mensajeAcceso = "Tu rol de profesor no tiene acceso a la sección Cursos."
+      this.mensajeAcceso = "Tu rol actual no tiene acceso a Cursos. Esta sección está habilitada para dirección, coordinación, preceptoría y secretaría."
+    }
+    if (this.$route.query.accesoDenegado === "crear-citacion") {
+      this.mensajeAcceso = "Solo las cuentas con rol de profesor pueden crear tutorías. Si tu rol todavía no fue habilitado, solicitá la asignación a un administrador."
+    }
+    if (this.$route.query.accesoDenegado === "gestion") {
+      this.mensajeAcceso = "La Gestión está disponible para dirección, coordinación y preceptoría."
     }
     const { data, error } = await supabase.auth.getUser()
     if (error || !data.user) return
-    this.userId = data.user.id
+    this.puedeCrearCitas = roleCanCreateAppointments(getRoleForUser(data.user))
+    const role = getRoleForUser(data.user)
+    this.etiquetaRol = ({ director: "Director/a", coordinador: "Coordinación", preceptor: "Preceptor/a", secretario: "Secretaría", profesor: "Profe" })[role] || ""
+    if (role === "sin_asignar" && !this.mensajeAcceso) {
+      this.mensajeAcceso = "Tu cuenta todavía no tiene un rol habilitado. Un administrador debe aprobar el rol solicitado en el registro."
+    }
     const metadata = data.user.user_metadata || {}
     const nombre = metadata.profile_nombre || metadata.full_name || data.user.email?.split("@")[0] || "Docente"
     this.perfilNombre = [nombre, metadata.profile_apellido].filter(Boolean).join(" ")
+    const { data: citas, error: citasError } = await supabase
+      .from("tutoring_appointments")
+      .select("id,session_date,session_time,status,subject,courses(school_year,division),students(full_name)")
+      .order("session_date")
+      .order("session_time")
+    if (citasError) {
+      this.mensajeDatos = "No se pudieron cargar los indicadores de tutorías."
+      return
+    }
+    this.citaciones = (citas || []).map(cita => ({
+      id: cita.id,
+      fecha: cita.session_date,
+      hora: String(cita.session_time || "").slice(0, 5),
+      estado: cita.status,
+      materia: cita.subject,
+      ano: cita.courses ? `${cita.courses.school_year}° ${cita.courses.division}` : "Curso",
+      estudiante: cita.students?.full_name || "Alumno"
+    }))
   },
 
   methods: {
@@ -181,16 +214,17 @@ export default {
     }
   },
 
-  // Las tarjetas se calculan a partir de las citaciones guardadas y dejan de mostrar cifras de ejemplo.
+  // Las tarjetas se calculan con los registros compartidos que devuelve Supabase y RLS.
   computed: {
     citacionesGuardadas() {
-      const datos = readUserJson(this.userId, "citaciones", [])
-      return Array.isArray(datos) ? datos : []
+      return this.citaciones
     },
     proximasLista() {
       const ahora = new Date()
       const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}-${String(ahora.getDate()).padStart(2, "0")}`
-      return this.citacionesGuardadas.filter(item => item.fecha >= hoy && item.estado !== "realizada")
+      return this.citacionesGuardadas.filter(item =>
+        item.fecha >= hoy && !["realizada", "asistio", "inasistencia"].includes(item.estado)
+      )
         .sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`))
     },
     proximasTutorias() {
@@ -200,7 +234,7 @@ export default {
       return new Set(this.citacionesGuardadas.map(item => item.estudiante || `${item.ano}-${item.materia}`)).size
     },
     tutoriasRealizadas() {
-      return this.citacionesGuardadas.filter(item => item.estado === "realizada").length
+      return this.citacionesGuardadas.filter(item => ["realizada", "asistio"].includes(item.estado)).length
     }
   },
 

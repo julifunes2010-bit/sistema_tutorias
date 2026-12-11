@@ -27,7 +27,7 @@
                   <a v-if="action.url" :href="action.url" target="_blank" rel="noopener noreferrer">
                     {{ action.label }} ↗
                   </a>
-                  <button v-else-if="action.path !== '/cursos' || roleCanAccessCourses(rolActivo)" type="button" :disabled="enviando" @click="ejecutarAccion(action)">
+                  <button v-else-if="accionPermitida(action.path)" type="button" :disabled="enviando" @click="ejecutarAccion(action)">
                     {{ action.label }}
                   </button>
                 </template>
@@ -93,7 +93,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { supabase } from "../lib/supabase.js"
-import { getRoleForUser, roleCanAccessCourses } from "../lib/roles.js"
+import { getRoleForUser, roleCanAccessCourses, roleCanCreateAppointments, roleCanManageAppointments } from "../lib/roles.js"
 
 const router = useRouter()
 const sesionActiva = ref(false)
@@ -102,7 +102,7 @@ const mensaje = ref("")
 const enviando = ref(false)
 const listaMensajes = ref(null)
 const datosCuenta = ref({ correo: "", rolSolicitado: "" })
-const rolActivo = ref("profesor")
+const rolActivo = ref("sin_asignar")
 let siguienteId = 1
 const mensajes = ref([
   {
@@ -138,7 +138,7 @@ onMounted(async () => {
     } else {
       abierto.value = false
       datosCuenta.value = { correo: "", rolSolicitado: "" }
-      rolActivo.value = "profesor"
+      rolActivo.value = "sin_asignar"
     }
   })
   authSubscription = listener.subscription
@@ -151,7 +151,7 @@ async function cargarDatosCuenta() {
     const { data, error } = await supabase.auth.getUser()
     if (error || !data.user) {
       datosCuenta.value = { correo: "", rolSolicitado: "" }
-      rolActivo.value = "profesor"
+      rolActivo.value = "sin_asignar"
       return
     }
     datosCuenta.value = {
@@ -161,8 +161,15 @@ async function cargarDatosCuenta() {
     rolActivo.value = getRoleForUser(data.user)
   } catch {
     datosCuenta.value = { correo: "", rolSolicitado: "" }
-    rolActivo.value = "profesor"
+    rolActivo.value = "sin_asignar"
   }
+}
+
+function accionPermitida(path) {
+  if (path === "/cursos") return roleCanAccessCourses(rolActivo.value)
+  if (path === "/nueva-citacion") return roleCanCreateAppointments(rolActivo.value)
+  if (path === "/gestion") return roleCanManageAppointments(rolActivo.value)
+  return true
 }
 
 function normalizarTexto(texto) {
@@ -183,7 +190,7 @@ function obtenerRespuesta(texto) {
     const accesoCursos = roleCanAccessCourses(rolActivo.value)
       ? "• Cursos: buscá cursos por nombre, docente o turno; también podés filtrar y ordenar."
       : "• Cursos: esta sección está disponible para los roles de director, preceptor, coordinador y secretario."
-    return `GUÍA RÁPIDA DEL SISTEMA\n\n• Inicio: resumen de tus tutorías próximas y actividad.\n• Nueva citación: creá una tutoría eligiendo curso, materia, estudiante, fecha y horario; después tocá “Crear citación”.\n• Mis citaciones: consultá tus citas y marcá si fueron realizadas o siguen pendientes.\n${accesoCursos}\n• Reportes: consultá el resumen de actividad disponible.\n• Configuración: cambiá el tema claro/oscuro y editá tu perfil.\n• Seguridad del correo: escribí “phishing” para ver cómo reconocer y reportar mensajes maliciosos.\n\nPara crear una tutoría, elegí un horario libre entre las 08:00 y las 18:00, en intervalos de 30 minutos. Podés preguntarme por cualquier sección para ver más detalle.`
+    return `GUÍA RÁPIDA DEL SISTEMA\n\n• Inicio: resumen de tus tutorías próximas y actividad.\n• Nueva citación: creá una tutoría eligiendo curso, materia, estudiante, fecha y horario; después tocá “Crear citación”.\n• Mis citaciones: registrá asistencia o inasistencia en cada tutoría pendiente; luego podés corregir el registro desde el historial.\n${accesoCursos}\n• Reportes: consultá el resumen de actividad disponible.\n• Configuración: cambiá el tema claro/oscuro y editá tu perfil.\n• Seguridad del correo: escribí “phishing” para ver cómo reconocer y reportar mensajes maliciosos.\n\nPara crear una tutoría, elegí un horario libre entre las 08:00 y las 18:00, en intervalos de 30 minutos. Podés preguntarme por cualquier sección para ver más detalle.`
   }
   if (/phishing|phising|malicios|malisios|correo sospechoso|correos sospechosos|email sospechoso|spam|suplantacion/.test(consulta)) {
     return "GUÍA PARA PREVENIR EL PHISHING\n\n1. Revisá la dirección completa del remitente: el nombre visible puede ser falso.\n2. Desconfiá de mensajes urgentes, premios inesperados o pedidos de claves, códigos, pagos o datos personales.\n3. No abras enlaces ni adjuntos inesperados. Para entrar a una cuenta, escribí su dirección habitual en el navegador o usá la app oficial.\n4. No compartas contraseñas ni códigos de verificación por correo. Activá la verificación en dos pasos.\n5. Si el mensaje te parece sospechoso, no respondas ni uses sus enlaces. Marcá “Reportar phishing” o “Reportar spam” desde tu servicio de correo y después eliminá el mensaje.\n\nSobre “no recibirlos”: ningún filtro garantiza bloquear todos los mensajes maliciosos. Este sistema de tutorías no administra tu bandeja ni puede impedir que lleguen. En Gmail podés reportar el correo como phishing o bloquear al remitente; los próximos mensajes de esa dirección irán a Spam."
@@ -205,13 +212,14 @@ function obtenerRespuesta(texto) {
     return "Para crear una tutoría, abrí “Nueva citación”, elegí el año (del 1.º al 6.º), la materia, la fecha y el horario, y tocá “Crear citación”. Los horarios disponibles van de 08:00 a 18:00 cada 30 minutos."
   }
   if (/mis citaciones|ver citacion|estado|realizada|pendiente|cancelar|cambiar citacion/.test(consulta)) {
-    return "En “Mis citaciones” podés revisar las tutorías y cambiar su estado entre pendiente y realizada. Si necesitás cancelar o modificar una cita, escribinos el detalle y el equipo podrá orientarte."
+    return "En “Mis citaciones” podés registrar asistencia o inasistencia para cada tutoría pendiente. El resultado aparece en el historial y podés corregirlo desde el botón de volver a pendientes."
   }
   if (/curso/.test(consulta)) {
-    if (!roleCanAccessCourses(rolActivo.value)) return "Tu rol activo es profesor y no tiene acceso a la sección Cursos."
+    if (!roleCanAccessCourses(rolActivo.value)) return "Tu rol activo no tiene acceso a la sección Cursos."
     return "En “Cursos” podés buscar por curso, docente o turno, filtrar por año y ordenar los resultados. Si no encontrás una materia, contame cuál y la consulta le llegará al equipo."
   }
   if (/materia|docente/.test(consulta)) {
+    if (!roleCanCreateAppointments(rolActivo.value)) return "La creación de tutorías está habilitada para usuarios con rol de profesor."
     return "En “Nueva citación” podés elegir una materia; el sistema muestra el docente asignado."
   }
   if (/reporte|estadistica|informe/.test(consulta)) {
@@ -224,8 +232,9 @@ function obtenerRespuesta(texto) {
     return "En la pantalla de inicio elegí “¿Olvidaste tu contraseña?” y seguí los pasos para recuperarla con tu correo institucional."
   }
   if (/que podes hacer|que puedes hacer/.test(consulta)) {
-    const cursos = roleCanAccessCourses(rolActivo.value) ? "los cursos, " : ""
-    return `Puedo orientarte con la creación de tutorías, tus citaciones, ${cursos}los reportes, la configuración y el acceso.`
+    if (roleCanManageAppointments(rolActivo.value)) return "Puedo orientarte con la gestión de cursos, alumnos y docentes, los cursos, los reportes y la configuración."
+    if (roleCanCreateAppointments(rolActivo.value)) return "Puedo orientarte con la creación de tutorías, tus citaciones, los cursos disponibles, los reportes y la configuración."
+    return "Puedo orientarte con tus citaciones, los reportes y la configuración. Tu rol todavía debe ser habilitado por un administrador."
   }
 
   return "Todavía no tengo una respuesta automática para esa consulta. Voy a compartirla con el equipo de ayuda para que pueda orientarte."
@@ -242,21 +251,24 @@ function obtenerAcciones(texto) {
   if (/^(ayuda|guia|guia rapida|como funciona|que hace cada cosa|opciones)[?.! ]*$/.test(consulta) || /\bnecesito ayuda\b|\bmostrar ayuda\b|\bguia del sistema\b/.test(consulta)) {
     return [
       { label: "Inicio", path: "/home" },
-      { label: "Nueva citación", path: "/nueva-citacion" },
+      ...(roleCanCreateAppointments(rolActivo.value) ? [{ label: "Nueva citación", path: "/nueva-citacion" }] : []),
       { label: "Mis citaciones", path: "/mis-citaciones" },
-      { label: "Cursos", path: "/cursos" },
+      ...(roleCanAccessCourses(rolActivo.value) ? [{ label: "Cursos", path: "/cursos" }] : []),
+      ...(roleCanManageAppointments(rolActivo.value) ? [{ label: "Gestión", path: "/gestion" }] : []),
       { label: "Reportes", path: "/reportes" },
       { label: "Configuración", path: "/setting" }
     ]
   }
   if (/crear|agendar|programar|nueva citacion|tutoria|horario|fecha/.test(consulta)) {
-    return [{ label: "Ir a Nueva citación", path: "/nueva-citacion" }]
+    if (roleCanCreateAppointments(rolActivo.value)) return [{ label: "Ir a Nueva citación", path: "/nueva-citacion" }]
+    if (roleCanManageAppointments(rolActivo.value)) return [{ label: "Abrir Gestión", path: "/gestion" }]
+    return []
   }
   if (/mis citaciones|ver citacion|estado|realizada|pendiente|cancelar/.test(consulta)) {
     return [{ label: "Abrir Mis citaciones", path: "/mis-citaciones" }]
   }
-  if (/curso/.test(consulta)) return [{ label: "Abrir Cursos", path: "/cursos" }]
-  if (/materia|docente/.test(consulta)) return [{ label: "Nueva citación", path: "/nueva-citacion" }]
+  if (/curso/.test(consulta)) return roleCanAccessCourses(rolActivo.value) ? [{ label: "Abrir Cursos", path: "/cursos" }] : []
+  if (/materia|docente/.test(consulta)) return roleCanCreateAppointments(rolActivo.value) ? [{ label: "Nueva citación", path: "/nueva-citacion" }] : []
   if (/reporte|estadistica|informe/.test(consulta)) return [{ label: "Abrir Reportes", path: "/reportes" }]
   if (/oscuro|tema|apariencia|configuracion|perfil|foto/.test(consulta)) {
     return [{ label: "Abrir Configuración", path: "/setting" }]

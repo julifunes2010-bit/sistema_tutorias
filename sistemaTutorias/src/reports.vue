@@ -21,10 +21,11 @@
           <span class="icon">⌂</span>
           <span>Inicio</span>
         </router-link>
-        <router-link to="/nueva-citacion" class="menu-item">
+        <ProfessorAppointmentLink class="menu-item">
           <span class="icon">＋</span>
           <span>Nueva citación</span>
-        </router-link>
+        </ProfessorAppointmentLink>
+        <RoleManagementLink><span class="icon">⚙</span><span>Gestión</span></RoleManagementLink>
         <router-link to="/mis-citaciones" class="menu-item">
           <span class="icon">▣</span>
           <span>Mis citaciones</span>
@@ -54,120 +55,86 @@
 
       <!-- ENCABEZADO -->
 
-      <div class="page-header">
-
-        <h1>
-          REPORTES
-        </h1>
-
-        <p>
-          Consultá información o comunicate con nosotros.
-        </p>
-
-      </div>
-
-
-      <!-- =========================================
-           PERFIL
-      ========================================== -->
-
-      <div class="profile">
-
-        <div class="profile-image">
-
-          <div class="profile-head"></div>
-
-          <div class="profile-body"></div>
-
+      <header class="page-header reports-heading">
+        <div>
+          <span class="eyebrow">SEGUIMIENTO DOCENTE</span>
+          <h1>Reportes</h1>
+          <p>Un vistazo claro a tus tutorías y al registro de asistencia.</p>
+          <span class="report-owner">{{ perfilNombre }} · Actualizado {{ fechaActualizacion }}</span>
         </div>
-
-        <span class="profile-name">
-          LUIS
-        </span>
-
-      </div>
-
-
-      <!-- =========================================
-           TARJETA PRINCIPAL
-      ========================================== -->
-
-      <section class="report-card">
-
-        <div class="report-icon">
-          ?
+        <div class="heading-actions">
+          <router-link to="/mis-citaciones" class="secondary-action">Ver citaciones</router-link>
+          <ProfessorAppointmentLink v-if="puedeCrearCitas" class="primary-action">＋ Nueva citación</ProfessorAppointmentLink>
         </div>
+      </header>
 
+      <p v-if="error" class="report-error" role="alert">{{ error }}</p>
 
-        <div class="report-info">
-
-          <h2>
-            ¿Tenés alguna consulta?
-          </h2>
-
-          <p>
-            Cualquier consulta, duda o pregunta
-            comunicate con nosotros.
-          </p>
-
-        </div>
-
-
-        <button
-          class="contact-button"
-          @click="contactar"
-        >
-          Contactanos
-        </button>
-
+      <section class="summary-grid" aria-label="Resumen de tutorías">
+        <article class="summary-card">
+          <span class="summary-icon">▣</span>
+          <div><span>Total de citaciones</span><strong>{{ totalCitaciones }}</strong></div>
+        </article>
+        <article class="summary-card summary-attended">
+          <span class="summary-icon">✓</span>
+          <div><span>Asistencias</span><strong>{{ totalAsistencias }}</strong></div>
+        </article>
+        <article class="summary-card summary-absent">
+          <span class="summary-icon">×</span>
+          <div><span>Inasistencias</span><strong>{{ totalInasistencias }}</strong></div>
+        </article>
+        <article class="summary-card summary-pending">
+          <span class="summary-icon">◷</span>
+          <div><span>Pendientes</span><strong>{{ totalPendientes }}</strong></div>
+        </article>
       </section>
 
-
-      <!-- =========================================
-           INFORMACIÓN
-      ========================================== -->
-
-      <section class="information-card">
-
-        <h2>
-          Información
-        </h2>
-
-        <p>
-          Si encontraste un problema en el sistema,
-          necesitás realizar una consulta o querés
-          informar alguna situación, podés comunicarte
-          con nosotros a través de los medios de contacto.
-        </p>
-
+      <section class="attendance-overview" aria-label="Porcentaje de asistencia">
+        <div class="attendance-copy">
+          <span class="eyebrow">ASISTENCIA REGISTRADA</span>
+          <h2>{{ porcentajeAsistencia }}<small>%</small></h2>
+          <p>{{ asistenciasCerradas }} tutorías con resultado registrado</p>
+        </div>
+        <div class="attendance-visual" :style="{ '--attendance-rate': `${porcentajeAsistencia}%` }" role="img" :aria-label="`${porcentajeAsistencia}% de asistencia registrada`">
+          <div class="attendance-hole"><strong>{{ porcentajeAsistencia }}%</strong><span>asistencia</span></div>
+        </div>
+        <div class="attendance-legend">
+          <span><i class="legend-dot present"></i> Asistencia <strong>{{ totalAsistencias }}</strong></span>
+          <span><i class="legend-dot absent"></i> Inasistencia <strong>{{ totalInasistencias }}</strong></span>
+        </div>
       </section>
 
+      <div class="report-columns">
+        <section class="information-card subject-card">
+          <header class="card-heading">
+            <div><h2>Actividad por materia</h2><p>Cantidad de citaciones registradas</p></div>
+          </header>
+          <div v-if="materias.length" class="subject-list">
+            <div v-for="materia in materias" :key="materia.nombre" class="subject-row">
+              <div class="subject-label"><strong>{{ materia.nombre }}</strong><span>{{ materia.total }}</span></div>
+              <div class="progress-track" role="progressbar" :aria-label="`Citaciones de ${materia.nombre}`" :aria-valuenow="materia.total" :aria-valuemax="maxMateria">
+                <span :style="{ width: `${Math.max(8, materia.total / maxMateria * 100)}%` }"></span>
+              </div>
+            </div>
+          </div>
+          <p v-else class="empty-report">Todavía no hay citaciones para resumir. <ProfessorAppointmentLink v-if="puedeCrearCitas">Crear una citación</ProfessorAppointmentLink></p>
+        </section>
 
-      <!-- =========================================
-           FOOTER
-      ========================================== -->
-
-      <footer class="footer">
-
-        <p class="contact-title">
-          Comunicate con nosotros
-        </p>
-
-
-        <div class="contact-info">
-
-          <span>
-            Tel. +54 9 3548 32-0643
-          </span>
-
-
-          <span>
-            Correo jfqmw@esc.edu.ar
-          </span>
-
-        </div>
-
-      </footer>
+        <section class="information-card upcoming-card">
+          <header class="card-heading">
+            <div><h2>Próximas tutorías</h2><p>{{ proximas.length }} {{ proximas.length === 1 ? 'cita programada' : 'citas programadas' }}</p></div>
+            <router-link to="/mis-citaciones" class="text-link">Ver todas</router-link>
+          </header>
+          <ul v-if="proximas.length" class="upcoming-list">
+            <li v-for="(citacion, index) in proximas" :key="`${citacion.fecha}-${citacion.hora}-${index}`">
+              <div class="upcoming-date"><strong>{{ diaMes(citacion.fecha) }}</strong><span>{{ mes(citacion.fecha) }}</span></div>
+              <div class="upcoming-details"><strong>{{ citacion.estudiante || 'Estudiante sin asignar' }}</strong><span>{{ citacion.materia }} · {{ citacion.ano }}</span></div>
+              <time>{{ citacion.hora }}</time>
+            </li>
+          </ul>
+          <p v-else class="empty-report">No tenés próximas tutorías pendientes.</p>
+        </section>
+      </div>
 
 
     </main>
@@ -178,23 +145,82 @@
 
 
 
-<script>
+<script setup>
+import { computed, onMounted, ref } from "vue"
+import { supabase } from "./lib/supabase.js"
 import RoleCourseLink from "./components/RoleCourseLink.vue"
+import RoleManagementLink from "./components/RoleManagementLink.vue"
+import ProfessorAppointmentLink from "./components/ProfessorAppointmentLink.vue"
+import { getRoleForUser, roleCanCreateAppointments } from "./lib/roles.js"
 
-export default {
+const citas = ref([])
+const perfilNombre = ref("Docente")
+const puedeCrearCitas = ref(false)
+const error = ref("")
+const hoy = new Date()
+const fechaHoy = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`
+const fechaActualizacion = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "long", year: "numeric" }).format(hoy)
+const cerradas = ["realizada", "asistio", "inasistencia"]
+const totalCitaciones = computed(() => citas.value.length)
+const totalAsistencias = computed(() => citas.value.filter(cita => ["realizada", "asistio"].includes(cita.estado)).length)
+const totalInasistencias = computed(() => citas.value.filter(cita => cita.estado === "inasistencia").length)
+const totalPendientes = computed(() => citas.value.filter(cita => !cerradas.includes(cita.estado)).length)
+const asistenciasCerradas = computed(() => totalAsistencias.value + totalInasistencias.value)
+const porcentajeAsistencia = computed(() => asistenciasCerradas.value
+  ? Math.round(totalAsistencias.value / asistenciasCerradas.value * 100)
+  : 0)
+const proximas = computed(() => citas.value
+  .filter(cita => cita.fecha >= fechaHoy && !cerradas.includes(cita.estado))
+  .slice()
+  .sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`))
+  .slice(0, 5))
+const materias = computed(() => {
+  const conteo = new Map()
+  citas.value.forEach(cita => {
+    const nombre = String(cita.materia || "Sin materia")
+    conteo.set(nombre, (conteo.get(nombre) || 0) + 1)
+  })
+  return [...conteo.entries()].map(([nombre, total]) => ({ nombre, total })).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, "es"))
+})
+const maxMateria = computed(() => Math.max(1, ...materias.value.map(materia => materia.total)))
 
-  name: "Reports",
-  components: { RoleCourseLink },
-
-  methods: {
-
-    contactar() {
-      // El botón abre un correo dirigido al contacto que figura en esta pantalla.
-      window.location.href = "mailto:jfqmw@esc.edu.ar?subject=Consulta%20sobre%20Tutor%C3%ADas%20ProA"
+onMounted(async () => {
+  try {
+    const { data, error: authError } = await supabase.auth.getUser()
+    if (authError || !data.user) {
+      error.value = "No se pudo validar tu sesión. Volvé a iniciar sesión."
+      return
     }
-
+    const metadata = data.user.user_metadata || {}
+    perfilNombre.value = [metadata.profile_nombre || metadata.full_name || data.user.email?.split("@")[0], metadata.profile_apellido].filter(Boolean).join(" ") || "Docente"
+    puedeCrearCitas.value = roleCanCreateAppointments(getRoleForUser(data.user))
+    const { data: guardadas, error: citasError } = await supabase
+      .from("tutoring_appointments")
+      .select("id,subject,session_date,session_time,status,courses(school_year,division),students(full_name)")
+      .order("session_date", { ascending: false })
+    if (citasError) throw citasError
+    citas.value = (guardadas || []).map(cita => ({
+      id: cita.id,
+      materia: cita.subject,
+      fecha: cita.session_date,
+      hora: String(cita.session_time || "").slice(0, 5),
+      estado: cita.status,
+      ano: cita.courses ? `${cita.courses.school_year}° ${cita.courses.division}` : "Curso",
+      estudiante: cita.students?.full_name || "Alumno"
+    }))
+  } catch {
+    error.value = "No se pudieron cargar los reportes. Revisá tu conexión e intentá de nuevo."
   }
+})
 
+function diaMes(fecha) {
+  const date = new Date(`${fecha}T00:00:00`)
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("es-AR", { day: "2-digit" }).format(date)
+}
+
+function mes(fecha) {
+  const date = new Date(`${fecha}T00:00:00`)
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("es-AR", { month: "short" }).format(date)
 }
 
 </script>
@@ -795,6 +821,181 @@ export default {
 
 }
 
+.report-owner {
+  display: inline-block;
+  margin-top: 9px;
+  color: #687083;
+  font-size: 13px;
+}
+
+.reports-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 20px;
+}
+.reports-heading h1 { margin: 5px 0 7px; font-size: 32px; text-transform: none; }
+.reports-heading p { margin: 0; }
+.eyebrow { color: #718095; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.reports-heading .report-owner { margin-top: 10px; }
+.heading-actions { display: flex; flex: 0 0 auto; gap: 9px; }
+.heading-actions a { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid #cbd5df; border-radius: 9px; font-size: 12px; font-weight: 650; transition: background .18s ease, transform .18s ease; }
+.heading-actions a:hover { transform: translateY(-1px); }
+.secondary-action { color: #34465a; background: #fff; }
+.primary-action { color: #fff; background: #214e78; border-color: #214e78 !important; }
+.primary-action:hover { background: #173e64; }
+
+.report-error {
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border: 1px solid #efc5c1;
+  border-radius: 9px;
+  background: #fff1f0;
+  color: #923b34;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 108px;
+  padding: 19px;
+  border: 1px solid #e1e4e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.summary-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #e9eaff;
+  color: #5159d8;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.summary-card div { display: grid; gap: 5px; }
+.summary-card div span { color: #777f8d; font-size: 12px; }
+.summary-card div strong { color: #252936; font-size: 25px; line-height: 1; }
+.summary-attended .summary-icon { background: #e3f5e9; color: #237344; }
+.summary-absent .summary-icon { background: #fff0ee; color: #a3332a; }
+.summary-pending .summary-icon { background: #fff5db; color: #9a6a00; }
+
+.attendance-overview {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 130px minmax(150px, 1fr);
+  align-items: center;
+  gap: 25px;
+  margin: 3px 0 20px;
+  padding: 21px 27px;
+  border: 1px solid #d4deea;
+  border-radius: 14px;
+  background: linear-gradient(112deg, #f2f6fb 0%, #fff 62%);
+}
+.attendance-copy h2 { margin: 5px 0 3px; color: #243b55; font-size: 35px; line-height: 1; }
+.attendance-copy h2 small { margin-left: 2px; font-size: 17px; }
+.attendance-copy p { margin: 7px 0 0; color: #738094; font-size: 12px; }
+.attendance-visual { display: grid; width: 118px; height: 118px; place-items: center; border-radius: 50%; background: conic-gradient(#4b9a70 var(--attendance-rate), #e4eaf0 0); }
+.attendance-hole { display: grid; width: 88px; height: 88px; align-content: center; justify-items: center; border-radius: 50%; background: #fff; }
+.attendance-hole strong { color: #273a4e; font-size: 21px; }
+.attendance-hole span { margin-top: 2px; color: #778292; font-size: 10px; }
+.attendance-legend { display: grid; justify-self: end; gap: 12px; min-width: 150px; }
+.attendance-legend > span { display: flex; align-items: center; gap: 8px; color: #596779; font-size: 12px; }
+.attendance-legend strong { margin-left: auto; color: #293849; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; background: #4b9a70; }
+.legend-dot.absent { background: #c97870; }
+
+.report-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.report-columns .information-card { margin-top: 0; }
+.card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card-heading h2 { margin: 0 0 5px; font-size: 17px; font-weight: 600; color: #252936; }
+.card-heading p { margin: 0; color: #818795; font-size: 12px; }
+.subject-list { display: grid; gap: 17px; margin-top: 22px; }
+.subject-row { display: grid; gap: 8px; }
+.subject-label { display: flex; justify-content: space-between; gap: 12px; color: #414755; font-size: 13px; }
+.subject-label span { color: #747b89; }
+.progress-track { height: 8px; overflow: hidden; border-radius: 99px; background: #edf0f4; }
+.progress-track span { display: block; height: 100%; border-radius: inherit; background: #5967d8; }
+.empty-report { margin: 22px 0 0 !important; color: #747b89 !important; font-size: 13px !important; }
+.empty-report a, .text-link { color: #5159d8; font-weight: 600; text-decoration: none; }
+.empty-report a:hover, .text-link:hover { text-decoration: underline; }
+.upcoming-list { display: grid; gap: 0; margin: 17px 0 0; padding: 0; list-style: none; }
+.upcoming-list li { display: grid; grid-template-columns: 45px minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 12px 0; border-top: 1px solid #edf0f3; }
+.upcoming-date { display: grid; justify-items: center; padding: 6px 3px; border-radius: 8px; background: #f0f1ff; color: #5159d8; }
+.upcoming-date strong { font-size: 16px; }
+.upcoming-date span { font-size: 10px; text-transform: uppercase; }
+.upcoming-details { display: grid; min-width: 0; gap: 4px; }
+.upcoming-details strong, .upcoming-details span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upcoming-details strong { color: #343a46; font-size: 13px; }
+.upcoming-details span { color: #7a8190; font-size: 11px; }
+.upcoming-list time { color: #555d6b; font-size: 12px; font-weight: 600; }
+.help-information { margin-bottom: 20px; }
+
+/* Mantiene contraste en modo oscuro frente a las reglas globales del tema. */
+html[data-theme="dark"] #app .reports-page .attendance-overview {
+  color: var(--ui-ink) !important;
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface) !important;
+}
+html[data-theme="dark"] #app .reports-page .attendance-copy h2,
+html[data-theme="dark"] #app .reports-page .attendance-copy p,
+html[data-theme="dark"] #app .reports-page .attendance-legend > span,
+html[data-theme="dark"] #app .reports-page .attendance-legend strong {
+  color: var(--ui-ink) !important;
+}
+html[data-theme="dark"] #app .reports-page .attendance-copy .eyebrow,
+html[data-theme="dark"] #app .reports-page .attendance-hole span {
+  color: var(--ui-muted) !important;
+}
+html[data-theme="dark"] #app .reports-page .attendance-hole {
+  background: #20272d !important;
+}
+html[data-theme="dark"] #app .reports-page .attendance-hole strong {
+  color: var(--ui-ink) !important;
+}
+html[data-theme="dark"] #app .reports-page .summary-icon {
+  color: #253b70 !important;
+}
+html[data-theme="dark"] #app .reports-page .summary-attended .summary-icon {
+  color: #246341 !important;
+}
+html[data-theme="dark"] #app .reports-page .summary-absent .summary-icon {
+  color: #8a352e !important;
+}
+html[data-theme="dark"] #app .reports-page .summary-pending .summary-icon {
+  color: #805900 !important;
+}
+html[data-theme="dark"] #app .reports-page .subject-label,
+html[data-theme="dark"] #app .reports-page .upcoming-details strong,
+html[data-theme="dark"] #app .reports-page .upcoming-list time {
+  color: var(--ui-ink) !important;
+}
+html[data-theme="dark"] #app .reports-page .subject-label span,
+html[data-theme="dark"] #app .reports-page .upcoming-details span {
+  color: var(--ui-muted) !important;
+}
+html[data-theme="dark"] #app .reports-page .eyebrow,
+html[data-theme="dark"] #app .reports-page .report-owner {
+  color: var(--ui-muted) !important;
+}
+
 
 /* =========================================
    FOOTER
@@ -868,6 +1069,12 @@ export default {
     padding: 25px;
 
   }
+
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-columns { grid-template-columns: 1fr; }
+  .reports-heading { align-items: flex-start; flex-direction: column; }
+  .attendance-overview { grid-template-columns: 1fr auto; }
+  .attendance-legend { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; justify-self: stretch; }
 
 }
 
@@ -945,6 +1152,7 @@ export default {
   .reports-content {
 
     padding: 25px 15px 0;
+    width: 100%;
 
   }
 
@@ -954,6 +1162,10 @@ export default {
     font-size: 27px;
 
   }
+
+  .reports-heading h1 { font-size: 27px; }
+  .heading-actions { width: 100%; }
+  .heading-actions a { flex: 1; }
 
 
   .profile {
@@ -986,6 +1198,17 @@ export default {
     padding: 22px;
 
   }
+
+  .summary-grid { gap: 10px; }
+  .summary-card { min-height: 92px; padding: 13px; gap: 9px; }
+  .summary-icon { width: 36px; height: 36px; flex-basis: 36px; }
+  .summary-card div span { font-size: 11px; }
+  .summary-card div strong { font-size: 22px; }
+  .attendance-overview { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 17px; }
+  .attendance-visual { width: 94px; height: 94px; }
+  .attendance-hole { width: 70px; height: 70px; }
+  .attendance-hole strong { font-size: 18px; }
+  .attendance-legend { grid-template-columns: 1fr; }
 
 
   .contact-info {

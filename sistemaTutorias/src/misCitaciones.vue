@@ -17,10 +17,11 @@
           <span>Inicio</span>
         </router-link>
 
-        <router-link to="/nueva-citacion" class="menu-item">
+        <ProfessorAppointmentLink class="menu-item">
           <span class="icon">＋</span>
           <span>Nueva citación</span>
-        </router-link>
+        </ProfessorAppointmentLink>
+        <RoleManagementLink><span class="icon">⚙</span><span>Gestión</span></RoleManagementLink>
 
         <router-link to="/mis-citaciones" class="menu-item active">
           <span class="icon">▣</span>
@@ -80,16 +81,19 @@
                 <div><small>Día de la tutoría</small><strong>{{ formatearFecha(citacion.fecha) }}</strong></div>
                 <div><small>Horario</small><strong>{{ citacion.hora }} hs</strong></div>
               </div>
-              <div class="card-actions">
-                <button type="button" class="btn-realizada" @click="cambiarEstado(citacion, 'realizada')">
-                  ✓ Marcar como realizada
+              <div class="card-actions attendance-actions">
+                <button type="button" class="btn-realizada" :disabled="guardandoId" @click="cambiarEstado(citacion, 'asistio')">
+                  {{ guardandoId === citacion.id ? "Guardando…" : "✓ Registrar asistencia" }}
+                </button>
+                <button type="button" class="btn-inasistencia" :disabled="guardandoId" @click="cambiarEstado(citacion, 'inasistencia')">
+                  ✕ Registrar inasistencia
                 </button>
               </div>
             </div>
           </article>
 
           <p v-if="pendientes.length === 0" class="empty-state">
-            No hay tutorías pendientes. <router-link to="/nueva-citacion">Crear una citación</router-link>.
+            No hay tutorías pendientes. <ProfessorAppointmentLink>Crear una citación</ProfessorAppointmentLink>.
           </p>
         </section>
 
@@ -97,18 +101,20 @@
           <header class="history-header">
             <div>
               <h2 id="historial-title" style="color: blue;">Historial</h2>
-              <p style="color: blue;">Tutorías realizadas</p>
+              <p style="color: blue;">Asistencias e inasistencias</p>
             </div>
             <span class="history-count">{{ realizadas.length }}</span>
           </header>
 
           <ul v-if="realizadas.length" class="history-list">
             <li v-for="(citacion, index) in realizadas" :key="`${citacion.fecha}-${citacion.hora}-${citacion.materia}-${index}`" class="history-item">
-              <div class="history-mark" aria-hidden="true">✓</div>
+              <div class="history-mark" :class="citacion.estado" aria-hidden="true">
+                {{ citacion.estado === 'asistio' ? '✓' : '×' }}
+              </div>
               <div class="history-details">
-                <strong style="color: red;">{{ citacion.materia }}</strong>
-                <span style="color: red">{{ citacion.estudiante || "Sin estudiante asignado" }}</span>
-                <small style="color: red;">{{ citacion.ano }} · {{ formatearFecha(citacion.fecha) }} · {{ citacion.hora }} hs</small>
+                <strong>{{ citacion.materia }}</strong>
+                <span>{{ citacion.estudiante || "Sin estudiante asignado" }}</span>
+                <small>{{ etiquetaEstado(citacion.estado) }} · {{ citacion.ano }} · {{ formatearFecha(citacion.fecha) }} · {{ citacion.hora }} hs</small>
               </div>
               <button type="button" class="restore-button" :aria-label="`Devolver ${citacion.materia} a pendientes`" title="Devolver a pendientes" @click="cambiarEstado(citacion, 'pendiente')">↶</button>
             </li>
@@ -123,43 +129,72 @@
 <script setup>
 import { computed, ref, onMounted } from "vue"
 import { supabase } from "./lib/supabase.js"
-import { readUserJson, writeUserJson } from "./lib/userStorage.js"
 import RoleCourseLink from "./components/RoleCourseLink.vue"
+import RoleManagementLink from "./components/RoleManagementLink.vue"
+import ProfessorAppointmentLink from "./components/ProfessorAppointmentLink.vue"
 
 const citaciones = ref([])
 const mensajeError = ref("")
-const pendientes = computed(() => citaciones.value.filter(citacion => citacion.estado !== "realizada"))
+const estadosFinales = ["asistio", "inasistencia"]
+const guardandoId = ref("")
+const pendientes = computed(() => citaciones.value.filter(citacion => !estadosFinales.includes(citacion.estado)))
 const realizadas = computed(() => citaciones.value
-  .filter(citacion => citacion.estado === "realizada")
+  .filter(citacion => estadosFinales.includes(citacion.estado))
   .slice()
   .sort((a, b) => `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`)))
-let userId = ""
-
 async function cargarCitaciones() {
-  const { data, error } = await supabase.auth.getUser()
-  if (error || !data.user) return
-  userId = data.user.id
-  const guardadas = readUserJson(userId, "citaciones", [])
-  // Valida la forma del dato guardado antes de renderizarlo.
-  citaciones.value = (Array.isArray(guardadas) ? guardadas : []).map(citacion => ({
-    ...citacion,
-    estado: citacion.estado || "pendiente"
+  const { data, error } = await supabase
+    .from("tutoring_appointments")
+    .select("id,created_by,subject,session_date,session_time,status,courses(name,school_year,division,teacher_directory(full_name)),students(full_name)")
+    .order("session_date", { ascending: false })
+    .order("session_time", { ascending: false })
+  if (error) {
+    mensajeError.value = error.code === "42P01" || error.code === "PGRST205"
+      ? "Las tutorías compartidas todavía no están configuradas en Supabase."
+      : "No se pudieron cargar las tutorías. Verificá tu conexión y tus permisos."
+    return
+  }
+  citaciones.value = (data || []).map(cita => ({
+    id: cita.id,
+    curso_id: cita.courses?.id,
+    ano: cita.courses ? `${cita.courses.school_year}° ${cita.courses.division}` : "Curso",
+    materia: cita.subject,
+    estudiante: cita.students?.full_name || "Alumno no disponible",
+    docente: cita.courses?.teacher_directory?.full_name || "Docente sin asignar",
+    fecha: cita.session_date,
+    hora: String(cita.session_time || "").slice(0, 5),
+    estado: cita.status === "realizada" ? "asistio" : cita.status
   }))
 }
 
-function cambiarEstado(citacion, estado) {
+async function cambiarEstado(citacion, estado) {
+  if (guardandoId.value) return
+  if (!["pendiente", ...estadosFinales].includes(estado)) return
   const index = citaciones.value.indexOf(citacion)
   if (index === -1) return
-  const estadoAnterior = citacion.estado
-  citaciones.value[index] = { ...citacion, estado }
   mensajeError.value = ""
+  guardandoId.value = citacion.id
   try {
-    if (!userId) throw new Error("No hay una cuenta activa.")
-    writeUserJson(userId, "citaciones", citaciones.value)
-  } catch {
-    citaciones.value[index] = { ...citaciones.value[index], estado: estadoAnterior }
-    mensajeError.value = "No se pudo actualizar la tutoría. Revisá el espacio disponible en el navegador e intentá de nuevo."
+    const { data, error } = await supabase
+      .from("tutoring_appointments")
+      .update({ status: estado })
+      .eq("id", citacion.id)
+      .select("id")
+      .maybeSingle()
+    if (error) throw error
+    if (!data) throw new Error("No se encontró una tutoría que puedas modificar.")
+    citaciones.value[index] = { ...citacion, estado }
+  } catch (error) {
+    mensajeError.value = error?.code === "42501"
+      ? "Tu rol no tiene permiso para actualizar esta asistencia."
+      : "No se pudo actualizar la asistencia. Revisá tu conexión e intentá de nuevo."
+  } finally {
+    guardandoId.value = ""
   }
+}
+
+function etiquetaEstado(estado) {
+  return estado === "inasistencia" ? "Inasistencia" : "Asistencia registrada"
 }
 
 function formatearFecha(fecha) {
@@ -426,6 +461,10 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 700;
 }
+.history-mark.inasistencia {
+  background: #fff1f0;
+  color: #a3332a;
+}
 
 .history-details {
   min-width: 0;
@@ -583,6 +622,7 @@ onMounted(() => {
   padding-top: 15px;
   border-top: 1px solid #eeeeee;
 }
+.attendance-actions { flex-wrap: wrap; gap: 10px; }
 
 .btn-realizada {
   padding: 9px 14px;
@@ -600,6 +640,17 @@ onMounted(() => {
   background: #def5e7;
   transform: translateY(-1px);
 }
+.btn-inasistencia {
+  padding: 9px 14px;
+  border: 1px solid #d9827b;
+  border-radius: 8px;
+  background: #fff8f7;
+  color: #a3332a;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.btn-inasistencia:hover { background: #fff1f0; }
 
 .btn-realizada.btn-pendiente {
   border-color: #d3a83f;

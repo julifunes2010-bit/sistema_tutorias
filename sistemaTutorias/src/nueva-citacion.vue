@@ -17,10 +17,11 @@
           <span>Inicio</span>
         </router-link>
 
-        <router-link to="/nueva-citacion" class="menu-item active">
+        <ProfessorAppointmentLink class="menu-item active">
           <span class="icon">＋</span>
           <span>Nueva citación</span>
-        </router-link>
+        </ProfessorAppointmentLink>
+        <RoleManagementLink><span class="icon">⚙</span><span>Gestión</span></RoleManagementLink>
 
         <router-link to="/mis-citaciones" class="menu-item">
           <span class="icon">▣</span>
@@ -65,30 +66,29 @@
         <form @submit.prevent="crearCitacion">
           <div class="form-grid">
             <div class="campo">
-              <label for="ano">Año</label>
-              <select id="ano" v-model="ano" required>
-                <option value="" disabled>Seleccioná el año</option>
-                <option v-for="opcion in anosDisponibles" :key="opcion" :value="opcion">{{ opcion }}</option>
+              <label for="curso">Curso</label>
+              <select id="curso" v-model="cursoId" required :disabled="cargandoCatalogos">
+                <option value="" disabled>{{ cargandoCatalogos ? "Cargando cursos…" : "Seleccioná tu curso" }}</option>
+                <option v-for="curso in cursosDisponibles" :key="curso.id" :value="curso.id">{{ etiquetaCurso(curso) }}</option>
               </select>
             </div>
 
             <div class="campo">
               <label for="materia">Materia</label>
-              <input id="materia" type="text" :value="materia || 'Cargando materia…'" readonly required>
+              <select id="materia" v-model="materia" required>
+                <option value="" disabled>Seleccioná una materia</option>
+                <option v-for="opcion in materiasDisponibles" :key="opcion" :value="opcion">{{ opcion }}</option>
+              </select>
             </div>
 
             <div class="campo">
               <label for="estudiante">Estudiante</label>
               <select id="estudiante" v-model="estudiante" required>
-                <option value="" disabled>{{ ano ? "Seleccioná un estudiante" : "Primero seleccioná el curso" }}</option>
-                <option v-for="nombre in estudiantesDisponibles" :key="nombre" :value="nombre">{{ nombre }}</option>
+                <option value="" disabled>{{ cursoId ? "Seleccioná un estudiante" : "Primero seleccioná el curso" }}</option>
+                <option v-for="alumno in estudiantesDisponibles" :key="alumno.id" :value="alumno.id">{{ alumno.full_name }}</option>
               </select>
-              <small class="campo-ayuda">{{ ano ? `Nombres ficticios elegidos al azar para ${ano}.` : "Elegí un curso para cargar sus estudiantes." }}</small>
+              <small class="campo-ayuda">{{ cursoId ? `${estudiantesDisponibles.length} estudiantes activos en el curso.` : "Elegí un curso para cargar sus estudiantes." }}</small>
             </div>
-
-            <button class="btn-cambiar-nombres" type="button" :disabled="!ano" @click="cambiarNombresEstudiantes">
-              ↻ Cambiar opciones de estudiantes
-            </button>
 
             <div class="campo campo-completo">
               <label for="docente">Docente</label>
@@ -134,8 +134,8 @@
             <button type="button" class="btn-cancelar" @click="cancelar">
               Cancelar
             </button>
-            <button type="submit" class="btn-crear">
-              Crear citación
+            <button type="submit" class="btn-crear" :disabled="guardando || cargandoCatalogos || !cursosDisponibles.length">
+              {{ guardando ? "Guardando…" : "Crear citación" }}
             </button>
           </div>
         </form>
@@ -148,19 +148,23 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { supabase } from "./lib/supabase.js"
-import { readUserJson, writeUserJson } from "./lib/userStorage.js"
+import { roleCanCreateAppointments, getRoleForUser } from "./lib/roles.js"
 import RoleCourseLink from "./components/RoleCourseLink.vue"
+import RoleManagementLink from "./components/RoleManagementLink.vue"
+import ProfessorAppointmentLink from "./components/ProfessorAppointmentLink.vue"
 
 const router = useRouter()
 
-const ano = ref("")
+const cursoId = ref("")
 const materia = ref("")
-const docenteActual = ref("")
+const perfilDocente = ref("")
 const estudiante = ref("")
 const fecha = ref("")
 const hora = ref("")
 const mensaje = ref("")
-const anosDisponibles = ["1° Año", "2° Año", "3° Año", "4° Año"]
+const cursosDisponibles = ref([])
+const cargandoCatalogos = ref(true)
+const guardando = ref(false)
 const materiasDisponibles = [
   "Física",
   "Historia",
@@ -174,13 +178,6 @@ const materiasDisponibles = [
   "Química",
   "Ciudadanía y Participación"
 ]
-const nombresPorCurso = {
-  "1° Año": ["Sofía", "Mateo", "Valentina", "Benjamín"],
-  "2° Año": ["Martina", "Joaquín", "Camila", "Thiago"],
-  "3° Año": ["Emilia", "Tomás", "Lucía", "Bautista"],
-  "4° Año": ["Renata", "Franco", "Mora", "Lautaro"]
-}
-const apellidos = ["García", "López", "Martínez", "González", "Pérez", "Rodríguez", "Sosa", "Romero", "Díaz", "Torres", "Álvarez", "Ruiz", "Acosta", "Benítez", "Medina", "Herrera", "Suárez", "Aguirre", "Molina", "Castro"]
 const horariosDisponibles = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
   "11:00", "11:30", "12:00", "12:30", "13:00", "13:30",
@@ -197,55 +194,78 @@ const fechaFormateada = computed(() => {
 })
 
 const estudiantesDisponibles = ref([])
+const cursoActual = computed(() => cursosDisponibles.value.find(curso => curso.id === cursoId.value) || null)
+const ano = computed(() => cursoActual.value ? etiquetaCurso(cursoActual.value) : "")
+const estudianteActual = computed(() => estudiantesDisponibles.value.find(alumno => alumno.id === estudiante.value) || null)
+const docenteActual = computed(() => cursoActual.value?.teacher_directory?.full_name || perfilDocente.value || "Docente sin asignar")
+let tokenCargaAlumnos = 0
 
 onMounted(async () => {
-  const { data, error } = await supabase.auth.getUser()
-  if (error || !data.user) {
-    mensaje.value = "Tu sesión venció. Iniciá sesión de nuevo para crear una citación."
-    return
+  try {
+    const { data, error: authError } = await supabase.auth.getUser()
+    if (authError || !data.user) {
+      mensaje.value = "Tu sesión venció. Iniciá sesión de nuevo para crear una citación."
+      return
+    }
+    if (!roleCanCreateAppointments(getRoleForUser(data.user))) {
+      mensaje.value = "Solo las cuentas habilitadas con rol de profesor pueden crear tutorías."
+      await router.replace({ path: "/home", query: { accesoDenegado: "crear-citacion" } })
+      return
+    }
+
+    const metadata = data.user.user_metadata || {}
+    const nombre = metadata.profile_nombre || metadata.full_name || data.user.email?.split("@")[0] || "Docente"
+    perfilDocente.value = [nombre, metadata.profile_apellido].filter(Boolean).join(" ")
+
+    const { data: cursos, error: courseError } = await supabase
+      .from("courses")
+      .select("id,name,school_year,division,shift,teacher_directory(full_name,email)")
+      .order("school_year")
+      .order("division")
+    if (courseError) throw courseError
+    cursosDisponibles.value = cursos || []
+    if (!cursosDisponibles.value.length) {
+      mensaje.value = "No tenés cursos asignados. Pedile a dirección, coordinación o preceptoría que te asigne un curso."
+    }
+  } catch (loadError) {
+    mensaje.value = loadError?.code === "42P01" || loadError?.code === "PGRST205"
+      ? "El catálogo compartido todavía no está configurado en Supabase."
+      : "No se pudieron cargar tus cursos. Verificá que tengas cursos asignados e intentá de nuevo."
+  } finally {
+    cargandoCatalogos.value = false
   }
-
-  const metadata = data.user.user_metadata || {}
-  const nombre = metadata.profile_nombre || metadata.full_name || data.user.email?.split("@")[0] || "Docente"
-  docenteActual.value = [nombre, metadata.profile_apellido].filter(Boolean).join(" ")
-
-  const materiaGuardada = readUserJson(data.user.id, "materia-asignada", "")
-  if (materiasDisponibles.includes(materiaGuardada)) {
-    materia.value = materiaGuardada
-    return
-  }
-
-  materia.value = materiasDisponibles[Math.floor(Math.random() * materiasDisponibles.length)]
-  writeUserJson(data.user.id, "materia-asignada", materia.value)
 })
 
-function generarEstudiantes(curso, cantidad = 10) {
-  const nombres = nombresPorCurso[curso] || []
-  const candidatos = nombres.flatMap(nombre => apellidos.map(apellido => `${nombre} ${apellido}`))
-  for (let indice = candidatos.length - 1; indice > 0; indice -= 1) {
-    const aleatorio = Math.floor(Math.random() * (indice + 1))
-    const temporal = candidatos[indice]
-    candidatos[indice] = candidatos[aleatorio]
-    candidatos[aleatorio] = temporal
-  }
-  return candidatos.slice(0, cantidad)
-}
-
-watch(ano, curso => {
+watch(cursoId, async id => {
   estudiante.value = ""
-  estudiantesDisponibles.value = generarEstudiantes(curso)
+  estudiantesDisponibles.value = []
+  const token = ++tokenCargaAlumnos
+  if (!id) return
+  const { data, error: studentError } = await supabase
+    .from("students")
+    .select("id,full_name")
+    .eq("course_id", id)
+    .eq("active", true)
+    .order("full_name")
+  if (token !== tokenCargaAlumnos) return
+  if (studentError) {
+    mensaje.value = "No se pudieron cargar los alumnos de este curso. Verificá los permisos e intentá de nuevo."
+    return
+  }
+  estudiantesDisponibles.value = data || []
 })
 
-function cambiarNombresEstudiantes() {
-  estudiante.value = ""
-  estudiantesDisponibles.value = generarEstudiantes(ano.value)
+function etiquetaCurso(curso) {
+  return `${curso.name} · ${curso.school_year}° ${curso.division}`
 }
 
 async function crearCitacion() {
+  if (guardando.value) return
   mensaje.value = ""
+  guardando.value = true
   try {
-    if (!anosDisponibles.includes(ano.value)) {
-      mensaje.value = "Seleccioná un curso válido, del 1° al 4° Año."
+    if (!cursoActual.value) {
+      mensaje.value = "Seleccioná un curso asignado válido."
       return
     }
 
@@ -254,7 +274,7 @@ async function crearCitacion() {
       return
     }
 
-    if (!estudiantesDisponibles.value.includes(estudiante.value)) {
+    if (!estudianteActual.value) {
       mensaje.value = "Seleccioná un estudiante de la lista."
       return
     }
@@ -275,33 +295,45 @@ async function crearCitacion() {
       return
     }
 
-    const guardadas = readUserJson(auth.user.id, "citaciones", [])
-    const citaciones = Array.isArray(guardadas) ? guardadas : []
-
-    const horarioOcupado = citaciones.some(citacion => citacion.fecha === fecha.value && citacion.hora === hora.value)
+    const { data: horarioOcupado, error: consultaHorarioError } = await supabase
+      .from("tutoring_appointments")
+      .select("id")
+      .eq("created_by", auth.user.id)
+      .eq("session_date", fecha.value)
+      .eq("session_time", hora.value)
+      .maybeSingle()
+    if (consultaHorarioError) throw consultaHorarioError
     if (horarioOcupado) {
       mensaje.value = "Ya tenés una tutoría agendada para esa fecha y horario. Elegí otro momento."
       return
     }
 
-    const nuevaCitacion = {
-      ano: ano.value,
-      materia: materia.value,
-      estudiante: estudiante.value,
-      docente: docenteActual.value,
-      fecha: fecha.value,
-      hora: hora.value,
-      estado: "pendiente"
+    const { error: insertError } = await supabase.from("tutoring_appointments").insert({
+      created_by: auth.user.id,
+      course_id: cursoActual.value.id,
+      student_id: estudianteActual.value.id,
+      subject: materia.value,
+      session_date: fecha.value,
+      session_time: hora.value,
+      status: "pendiente"
+    })
+    if (insertError) {
+      if (insertError.code === "23505") {
+        mensaje.value = "Ya tenés una tutoría agendada para esa fecha y horario. Elegí otro momento."
+        return
+      }
+      throw insertError
     }
-
-    citaciones.push(nuevaCitacion)
-    writeUserJson(auth.user.id, "citaciones", citaciones)
 
     await router.push("/mis-citaciones")
   } catch (error) {
-    mensaje.value = error?.message?.includes("QuotaExceededError")
-      ? "No hay espacio disponible en el navegador para guardar la citación."
-      : "No se pudo guardar la citación. Revisá tu conexión y volvé a intentarlo."
+    mensaje.value = error?.code === "42P01" || error?.code === "PGRST205"
+      ? "La gestión de tutorías todavía no está configurada en Supabase."
+      : error?.code === "42501"
+        ? "Tu rol no tiene permiso para crear tutorías o el curso ya no está asignado a tu cuenta."
+        : "No se pudo guardar la citación. Revisá tu conexión e intentá de nuevo."
+  } finally {
+    guardando.value = false
   }
 }
 

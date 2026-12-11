@@ -5,7 +5,7 @@
 <h1 align="center">Sistema de Tutorías ProA</h1>
 <p align="center"><strong>Una herramienta escolar para organizar las tutorías de ProA.</strong></p>
 
-El proyecto reúne el acceso de docentes, la gestión de citaciones y la consulta de cursos y reportes. Está en desarrollo; algunas funciones todavía usan datos guardados en el navegador.
+El proyecto reúne el acceso por rol, la gestión compartida de cursos, alumnos y docentes, y el registro de tutorías y asistencia.
 
 ## Con qué está hecho
 
@@ -42,7 +42,8 @@ El proyecto reúne el acceso de docentes, la gestión de citaciones y la consult
     │   └── *.vue                  # Vistas de la aplicación
     └── supabase/
         ├── config.toml            # Configuración para Supabase local
-        └── functions/help-chat/   # Función Edge para consultas de ayuda
+        ├── migrations/             # Catálogos compartidos y políticas RLS
+        └── functions/help-chat/    # Función Edge para consultas de ayuda
 ```
 
 ## Instalación y ejecución
@@ -85,18 +86,21 @@ npm run preview
 | `/recuperar` | Recuperación | Solicita un enlace de recuperación y permite actualizar la contraseña desde el enlace recibido. |
 | `/home` | Inicio | Resumen y acceso a las herramientas principales. |
 | `/nueva-citacion` | Nueva citación | Formulario para crear una citación de tutoría. |
-| `/mis-citaciones` | Mis citaciones | Lista, filtra y elimina las citaciones guardadas en este navegador. |
-| `/cursos` | Cursos | Catálogo de ejemplo con búsqueda, filtros y orden. Los datos actuales están definidos en el componente, no se cargan de Supabase. |
-| `/reportes` | Reportes | Vista de reportes del sistema. |
+| `/mis-citaciones` | Mis citaciones | Registra asistencias e inasistencias sobre tutorías compartidas. |
+| `/cursos` | Cursos | Consulta el catálogo compartido, con búsqueda, filtros y orden. |
+| `/gestion` | Gestión escolar | Para dirección, coordinación y preceptoría: administra cursos, alumnos y el directorio docente. |
+| `/reportes` | Reportes | Indicadores calculados a partir de las tutorías y asistencias registradas. |
 | `/setting` | Configuración | Preferencias, perfil y cierre de sesión. |
 
 Las rutas privadas requieren una sesión de Supabase; `/`, `/register` y `/recuperar` son públicas. Este control de navegación mejora la experiencia, pero no reemplaza las políticas de seguridad de la base de datos (RLS).
 
-### Roles y acceso a Cursos
+### Roles y permisos
 
-Los roles válidos son `director`, `preceptor`, `coordinador`, `secretario` y `profesor`. Solo `profesor` queda fuera de la sección Cursos; el enlace se oculta y el acceso directo a `/cursos` vuelve a Inicio.
+Los roles válidos son `director`, `preceptor`, `coordinador`, `secretario` y `profesor`.
 
-La app lee el rol asignado por administración desde `app_metadata.role`. Si falta o no coincide con un rol válido, la cuenta se trata como `profesor`. El rol elegido al registrarse se guarda como solicitud (`user_metadata.requested_role`) y no concede permisos. El registro del rol se hace con el comando administrativo local que se describe abajo; no hay una pantalla pública para asignar permisos.
+Solo `profesor` puede crear tutorías. Dirección, coordinación y preceptoría pueden gestionar cursos, alumnos y docentes. Secretaría puede consultar Cursos. Los permisos sobre datos compartidos se aplican también en Postgres con RLS; los controles de Vue Router solo complementan esas políticas.
+
+La aplicación lee el rol confiable desde `app_metadata.role`. Una cuenta sin un rol válido queda sin permisos de creación ni gestión. El rol elegido al registrarse se guarda como solicitud (`user_metadata.requested_role`) y no concede permisos por sí solo. Un administrador asigna los roles con el comando local que se describe abajo; no hay una pantalla pública para asignar privilegios.
 
 #### Asignar el rol de una cuenta
 
@@ -112,16 +116,18 @@ unset SUPABASE_SECRET_KEY
 
 Reemplazá el correo y el rol por los de la cuenta. Se aceptan `director`, `preceptor`, `coordinador`, `secretario` y `profesor`. La utilidad modifica `app_metadata.role` usando la API administrativa de Supabase desde Node; después, cerrá sesión y volvé a entrar en la aplicación.
 
-El control de ruta restringe la navegación de la interfaz. El catálogo actual es estático y está empaquetado en el frontend, por lo que este control no hace que sus datos sean secretos. Si el catálogo pasa a contener información privada, debe guardarse en una fuente con permisos de servidor y políticas RLS.
+Después de cambiar un rol, la persona debe cerrar sesión y volver a entrar para recibir los permisos actualizados en su sesión.
 
 ## Datos y comportamiento actual
 
 - Supabase Auth administra las cuentas y sesiones. El registro exige correo institucional y contraseña de al menos 8 caracteres; según la configuración de Auth, puede ser necesario confirmar el correo antes de entrar.
 - Cada cuenta tiene su propio nombre y apellido, guardados en los metadatos de su usuario de Supabase Auth. El perfil muestra el correo de la sesión activa y usa ese correo como nombre inicial hasta que se edite.
-- Las citaciones y la foto de perfil se guardan en `localStorage`, separadas por el identificador de la cuenta. Solo están disponibles en ese navegador; no se sincronizan entre dispositivos y borrar los datos del sitio las elimina.
+- Cursos, alumnos, docentes y tutorías se guardan en Supabase. Los profesores solo pueden crear tutorías para cursos que tengan asignados y consultar sus propias tutorías; dirección, coordinación y preceptoría pueden administrar el catálogo y gestionar asistencias.
+- Las citaciones de versiones anteriores guardadas en `localStorage` no se migran automáticamente; las pantallas actuales usan el catálogo y las tutorías de Supabase.
+- La foto de perfil, el tema y la preferencia de notificaciones siguen guardándose localmente en el navegador.
 - El tema visual y la preferencia de notificaciones también se conservan localmente en el navegador.
-- La lista de cursos contiene actualmente datos de ejemplo locales.
-- No hay migraciones SQL ni esquema de tablas versionado en `sistemaTutorias/supabase/` en este repositorio. Para compartir datos entre usuarios, el esquema, permisos y políticas RLS deben configurarse en Supabase.
+- Antes de usar Gestión, Cursos, Nueva citación, Mis citaciones o Reportes, aplicá la migración `sistemaTutorias/supabase/migrations/20261211040007_role_managed_school_catalog.sql` al proyecto Supabase. Podés ejecutarla desde el SQL Editor del Dashboard o vincular el proyecto y correr `supabase db push` desde `sistemaTutorias/`.
+- Luego asigná roles con `npm run role:set` y cargá el directorio docente, los cursos y los alumnos desde Gestión. Cada profesor necesita un curso asignado con el mismo correo institucional que usa para iniciar sesión.
 - `src/main.js` limpia claves antiguas del prototipo (`sistemaTutoriasUsers` y `sistemaTutoriasSession`) para no conservar el almacenamiento de contraseñas local del prototipo.
 
 ## Chat de ayuda (opcional)
@@ -144,7 +150,7 @@ Usá las URL y claves locales que informa la CLI para configurar `.env.local`. P
 supabase stop
 ```
 
-La autenticación por correo en local usa el servidor de correo de pruebas de Supabase; los mensajes se consultan en su interfaz local. Esta configuración no crea las tablas para citaciones ni migra datos, porque el repositorio no incluye esas migraciones.
+La autenticación por correo en local usa el servidor de correo de pruebas de Supabase; los mensajes se consultan en su interfaz local. Para crear las tablas y políticas RLS locales, aplicá las migraciones con `supabase migration up`.
 
 ## Desarrollo
 

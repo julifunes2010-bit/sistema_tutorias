@@ -84,7 +84,7 @@
             </option>
 
         </select>
-        <p class="role-note">El acceso a Cursos para roles distintos de profesor requiere que un administrador habilite la cuenta.</p>
+        <p class="role-note">{{ descripcionRol }} La selección es una solicitud: un administrador debe asignar el rol antes de habilitar sus permisos.</p>
 
         <!-- ERROR -->
 
@@ -132,6 +132,11 @@ const confirmPassword = ref("")
 const rol = ref("profesor")
 const error = ref("")
 const cargando = ref(false)
+const descripcionRol = computed(() => {
+  if (rol.value === "profesor") return "El rol de profesor permite crear tutorías y consultar cursos y alumnos."
+  if (["director", "coordinador", "preceptor"].includes(rol.value)) return "Este rol permite administrar cursos, alumnos y docentes; no permite crear tutorías."
+  return "El rol de secretario permite consultar los cursos disponibles."
+})
 
 const esCorreoInstitucional = computed(() =>
   /^[a-zA-Z0-9._%+-]+@escuelasproa\.edu\.ar$/.test(email.value.trim())

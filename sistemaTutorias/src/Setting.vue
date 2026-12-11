@@ -21,10 +21,11 @@
           <span class="icon">⌂</span>
           <span>Inicio</span>
         </router-link>
-        <router-link to="/nueva-citacion" class="menu-item">
+        <ProfessorAppointmentLink class="menu-item">
           <span class="icon">＋</span>
           <span>Nueva citación</span>
-        </router-link>
+        </ProfessorAppointmentLink>
+        <RoleManagementLink><span class="icon">⚙</span><span>Gestión</span></RoleManagementLink>
         <router-link to="/mis-citaciones" class="menu-item">
           <span class="icon">▣</span>
           <span>Mis citaciones</span>
@@ -336,20 +337,27 @@
 <script>
 import { supabase } from "./lib/supabase.js"
 import RoleCourseLink from "./components/RoleCourseLink.vue"
+import RoleManagementLink from "./components/RoleManagementLink.vue"
+import ProfessorAppointmentLink from "./components/ProfessorAppointmentLink.vue"
 
 export default {
 
   name: "Setting",
-  components: { RoleCourseLink },
+  components: { RoleCourseLink, RoleManagementLink, ProfessorAppointmentLink },
 
   data() {
+
+    let notificaciones = true
+    try {
+      notificaciones = localStorage.getItem("tutorias-notificaciones") !== "false"
+    } catch { /* Preferencia opcional. */ }
 
     return {
 
       modoOscuro: document.documentElement.dataset.theme === "dark",
 
       // Preferencia persistente para que el interruptor conserve su estado entre visitas.
-      notificaciones: localStorage.getItem("tutorias-notificaciones") !== "false"
+      notificaciones
 
     }
 
@@ -359,7 +367,7 @@ export default {
   watch: {
     notificaciones(valor) {
       // Conserva la preferencia de notificaciones al recargar la página.
-      localStorage.setItem("tutorias-notificaciones", String(valor))
+      try { localStorage.setItem("tutorias-notificaciones", String(valor)) } catch { /* Preferencia opcional. */ }
     }
   },
 
@@ -369,7 +377,7 @@ export default {
       const theme = this.modoOscuro ? "dark" : "light"
       document.documentElement.dataset.theme = theme
       // Se guarda el tema elegido y se aplica a toda la interfaz.
-      localStorage.setItem("tutorias-theme", theme)
+      try { localStorage.setItem("tutorias-theme", theme) } catch { /* El tema sigue aplicado hasta recargar. */ }
     },
 
     async bloquearCuenta() {

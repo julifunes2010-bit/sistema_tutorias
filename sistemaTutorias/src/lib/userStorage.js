@@ -7,6 +7,7 @@ export function userStorageKey(userId, name) {
 export function readUserJson(userId, name, fallback) {
   if (!userId) return fallback
   try {
+    if (typeof localStorage === "undefined") return fallback
     const value = JSON.parse(localStorage.getItem(userStorageKey(userId, name)) || "null")
     return value ?? fallback
   } catch {
@@ -15,5 +16,6 @@ export function readUserJson(userId, name, fallback) {
 }
 
 export function writeUserJson(userId, name, value) {
+  if (typeof localStorage === "undefined") throw new Error("El almacenamiento local no está disponible.")
   localStorage.setItem(userStorageKey(userId, name), JSON.stringify(value))
 }
