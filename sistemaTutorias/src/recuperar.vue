@@ -43,8 +43,8 @@
 <script setup>
 import { ref, nextTick } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { solicitarApiPublica } from "./api.js"
 
-const API = "http://localhost:3000/api"
 const route = useRoute()
 const router = useRouter()
 const correo = ref(String(route.query.email || ""))
@@ -64,14 +64,15 @@ async function enviarCodigo() {
   mensaje.value = ""
   const email = correo.value.trim().toLowerCase()
   if (!/^[a-zA-Z0-9._%+-]+@escuelasproa\.edu\.ar$/.test(email)) {
-    mostrarError("Debes utilizar un correo institucional (@escuelasproa.edu.ar).")
+    mostrarError("Ingresá un correo institucional (@escuelasproa.edu.ar).")
     return
   }
   cargando.value = true
   try {
-    const respuesta = await fetch(`${API}/enviar-codigo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) })
-    const datos = await respuesta.json()
-    if (!respuesta.ok) throw new Error(datos.mensaje)
+    await solicitarApiPublica("/enviar-codigo", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    })
     correo.value = email
     codigo.value = ["", "", "", "", "", ""]
     paso.value = 2
@@ -89,9 +90,10 @@ async function verificarCodigo() {
   if (codigoCompleto.length !== 6) { mostrarError("Ingresá los 6 números del código."); return }
   cargando.value = true
   try {
-    const respuesta = await fetch(`${API}/verificar-codigo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: correo.value.trim().toLowerCase(), codigo: codigoCompleto }) })
-    const datos = await respuesta.json()
-    if (!respuesta.ok) throw new Error(datos.mensaje)
+    await solicitarApiPublica("/verificar-codigo", {
+      method: "POST",
+      body: JSON.stringify({ email: correo.value.trim().toLowerCase(), codigo: codigoCompleto })
+    })
     paso.value = 3
     mostrarCorrecto("Código verificado correctamente.")
   } catch (error) { mostrarError(error.message || "No se pudo verificar el código.") }
@@ -104,9 +106,13 @@ async function cambiarContrasena() {
   if (nuevaContrasena.value !== confirmarContrasena.value) { mostrarError("Las contraseñas no coinciden."); return }
   cargando.value = true
   try {
-    const respuesta = await fetch(`${API}/cambiar-contrasena`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: correo.value.trim().toLowerCase(), nuevaContrasena: nuevaContrasena.value }) })
-    const datos = await respuesta.json()
-    if (!respuesta.ok) throw new Error(datos.mensaje)
+    await solicitarApiPublica("/cambiar-contrasena", {
+      method: "POST",
+      body: JSON.stringify({
+        email: correo.value.trim().toLowerCase(),
+        nuevaContrasena: nuevaContrasena.value
+      })
+    })
     mostrarCorrecto("Contraseña cambiada correctamente. Volviendo al inicio de sesión...")
     setTimeout(() => router.push("/"), 1500)
   } catch (error) { mostrarError(error.message || "No se pudo cambiar la contraseña.") }

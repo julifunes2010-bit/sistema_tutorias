@@ -77,7 +77,7 @@
               <path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5" />
             </svg>
           </span>
-          <span>Mis citaciones</span>
+          <span>{{ puedeAdministrarAlumnos ? "Tutorías" : "Mis Tutorías" }}</span>
         </router-link>
 
 
@@ -96,7 +96,7 @@
         </router-link>
 
         <router-link
-          v-if="usuario?.rol === 'director'"
+          v-if="puedeAdministrarAlumnos"
           to="/profesores"
           class="menu-item"
         >
@@ -107,6 +107,20 @@
             </svg>
           </span>
           <span>Profesores</span>
+        </router-link>
+
+        <router-link
+          v-if="puedeAdministrarAlumnos"
+          to="/horarios"
+          class="menu-item"
+        >
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span>Horarios</span>
         </router-link>
         <!-- ESTUDIANTES -->
         
@@ -152,7 +166,7 @@
 
         <div>
 
-          <h1>{{ cursoAbierto ? `CARPETA ${cursoAbierto.nombre}` : "CURSOS" }}</h1>
+          <h1>{{ cursoAbierto ? etiquetaCurso(cursoAbierto.id) : "CURSOS" }}</h1>
 
           <p>
             {{ cursoAbierto ? "Consultá y administrá los estudiantes del curso." : "Consultá los cursos disponibles en el sistema." }}
@@ -190,6 +204,10 @@
 
             <option value="Todos">
               Todos
+            </option>
+
+            <option value="5to">
+              5to año
             </option>
 
             <option value="4to">
@@ -258,10 +276,6 @@
                   Año
                 </th>
 
-                <th>
-                  Carpeta
-                </th>
-
               </tr>
 
             </thead>
@@ -274,30 +288,25 @@
                 :key="curso.id"
               >
 
-                <td class="course-name">
-
-                  <div class="course-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" />
-                      <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
-                    </svg>
-                  </div>
-
-                  <span>
-                    {{ curso.nombre }}
-                  </span>
-
+                <td>
+                  <button
+                    type="button"
+                    class="course-open-button"
+                    :aria-label="`Abrir ${etiquetaCurso(curso.id)}`"
+                    @click="abrirCurso(curso)"
+                  >
+                    <span class="course-icon">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" />
+                        <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
+                      </svg>
+                    </span>
+                    <span>{{ etiquetaCurso(curso.id) }}</span>
+                  </button>
                 </td>
-
 
                 <td>
                   {{ curso.ano }}
-                </td>
-
-                <td>
-                  <button type="button" class="open-folder" @click="abrirCarpeta(curso)">
-                    Abrir carpeta
-                  </button>
                 </td>
 
               </tr>
@@ -308,7 +317,7 @@
               <tr v-if="cursosFiltrados.length === 0">
 
                 <td
-                  colspan="3"
+                  colspan="2"
                   class="empty"
                 >
 
@@ -326,8 +335,8 @@
 
       </section>
 
-      <section v-else class="courses-card folder-card">
-        <h2>Estudiantes de {{ cursoAbierto.nombre }}</h2>
+      <section v-else class="courses-card course-detail-card">
+        <h2>Estudiantes de {{ etiquetaCurso(cursoAbierto.id) }}</h2>
         <p v-if="cargandoAlumnos" class="no-students">Cargando estudiantes...</p>
         <p v-else-if="errorCargaAlumnos" class="no-students">No se pudo cargar la lista de estudiantes.</p>
         <p v-else-if="!alumnosPorCurso[cursoAbierto.id]?.length" class="no-students">
@@ -396,8 +405,10 @@
               :aria-label="`Nombre del estudiante para ${cursoAbierto.nombre}`"
               placeholder="Nombre"
               maxlength="100"
+              pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü ]+"
+              title="Solo podés ingresar letras y espacios"
               required
-              @input="mensajeError = ''"
+              @input="sanitizarNombreEstudiante(cursoAbierto.id, 'nombre', $event)"
             >
           </label>
           <label>
@@ -408,8 +419,10 @@
               :aria-label="`Apellido del estudiante para ${cursoAbierto.nombre}`"
               placeholder="Apellido"
               maxlength="100"
+              pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü ]+"
+              title="Solo podés ingresar letras y espacios"
               required
-              @input="mensajeError = ''"
+              @input="sanitizarNombreEstudiante(cursoAbierto.id, 'apellido', $event)"
             >
           </label>
           <label>
@@ -493,45 +506,8 @@
 
 
 <script>
-const API = "http://localhost:3000/api"
+import { solicitarApi } from "./api.js"
 const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
-
-async function solicitarApi(ruta, opciones = {}) {
-  const sessionToken = localStorage.getItem("sessionToken")
-  if (!sessionToken) {
-    throw new Error("Tu sesión no está activa. Volvé a iniciar sesión.")
-  }
-
-  let respuesta
-  try {
-    respuesta = await fetch(`${API}${ruta}`, {
-      ...opciones,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${sessionToken}`,
-        ...opciones.headers
-      }
-    })
-  } catch {
-    throw new Error("No se pudo conectar con el servidor.")
-  }
-
-  const contentType = respuesta.headers.get("content-type") || ""
-  if (!contentType.toLowerCase().includes("application/json")) {
-    throw new Error(
-      "El servidor devolvió una página en lugar de datos. Reiniciá el backend desde sistemaTutorias y volvé a intentar."
-    )
-  }
-
-  let datos
-  try {
-    datos = await respuesta.json()
-  } catch {
-    throw new Error("El servidor devolvió una respuesta JSON inválida.")
-  }
-  if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo completar la operación.")
-  return datos
-}
 
 function leerUsuarioActual() {
   try {
@@ -588,6 +564,16 @@ export default {
   },
 
   methods: {
+    etiquetaCurso(cursoId) {
+      return {
+        "1ro": "1er año",
+        "2do": "2do año",
+        "3ro": "3er año",
+        "4to": "4to año",
+        "5to": "5to año"
+      }[cursoId] || cursoId
+    },
+
     async cargarDatos() {
       this.mensajeError = ""
       this.errorCargaAlumnos = false
@@ -621,7 +607,7 @@ export default {
       }
     },
 
-    abrirCarpeta(curso) {
+    abrirCurso(curso) {
       if (!this.nuevoAlumnoPorCurso[curso.id]) {
         this.nuevoAlumnoPorCurso[curso.id] = {
           nombre: "",
@@ -667,6 +653,15 @@ export default {
       this.mensajeError = ""
     },
 
+    sanitizarNombreEstudiante(cursoId, campo, evento) {
+      const alumno = this.nuevoAlumnoPorCurso[cursoId]
+      alumno[campo] = evento.target.value
+        .replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü ]/g, "")
+        .replace(/ {2,}/g, " ")
+      evento.target.value = alumno[campo]
+      this.mensajeError = ""
+    },
+
     async agregarAlumno(curso) {
       if (!this.puedeAdministrarAlumnos) return
 
@@ -677,6 +672,14 @@ export default {
       const telefono = formulario?.telefono || ""
       if (!nombre || !apellido || !correo || !telefono) {
         this.mensajeError = "Completá nombre, apellido, correo electrónico y teléfono."
+        return
+      }
+      if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(?: [A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/.test(nombre)) {
+        this.mensajeError = "El nombre solo puede contener letras y espacios."
+        return
+      }
+      if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(?: [A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/.test(apellido)) {
+        this.mensajeError = "El apellido solo puede contener letras y espacios."
         return
       }
       if (!/^[a-zA-Z0-9._%+-]+@escuelasproa\.edu\.ar$/.test(correo)) {
@@ -1053,7 +1056,6 @@ export default {
 }
 
 .back-button,
-.open-folder,
 .remove-student {
   border: 0;
   border-radius: 7px;
@@ -1063,25 +1065,24 @@ export default {
   cursor: pointer;
 }
 
-.back-button:hover,
-.open-folder:hover {
+.back-button:hover {
   background: #4149c4;
 }
 
-.folder-card {
+.course-detail-card {
   padding: 24px;
 }
 
-.folder-card h2 {
+.course-detail-card h2 {
   margin: 0 0 18px;
   color: #333;
 }
 
-.folder-card .student-list {
+.course-detail-card .student-list {
   max-width: 620px;
 }
 
-.folder-card .student-list li {
+.course-detail-card .student-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1225,7 +1226,7 @@ table {
 
   border-collapse: collapse;
 
-  min-width: 900px;
+  min-width: 520px;
 
 }
 
@@ -1287,7 +1288,7 @@ tbody tr:hover {
    NOMBRE DEL CURSO
 ========================================= */
 
-.course-name {
+.course-open-button {
 
   display: flex;
 
@@ -1295,10 +1296,25 @@ tbody tr:hover {
 
   gap: 12px;
 
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #444;
-
+  font: inherit;
   font-weight: 500;
+  text-align: left;
+  cursor: pointer;
 
+}
+
+.course-open-button:hover {
+  color: #5159d8;
+}
+
+.course-open-button:focus-visible {
+  outline: 2px solid #5159d8;
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 
 

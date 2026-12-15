@@ -26,10 +26,22 @@ a {
 
 html[data-theme="claro"] {
   color-scheme: light;
+  --color-background: #ffffff;
+  --color-background-soft: #f8f8f8;
+  --color-background-mute: #f2f2f2;
+  --color-border: rgba(60, 60, 60, 0.12);
+  --color-heading: #2c3e50;
+  --color-text: #2c3e50;
 }
 
 html[data-theme="oscuro"] {
   color-scheme: dark;
+  --color-background: #111827;
+  --color-background-soft: #1f2937;
+  --color-background-mute: #273449;
+  --color-border: #374151;
+  --color-heading: #e5e7eb;
+  --color-text: #e5e7eb;
 }
 
 svg[aria-hidden="true"] {
@@ -47,6 +59,8 @@ html[data-theme="oscuro"] :is(
   .teachers-page,
   .appointment-page,
   .appointments-page,
+  .subject-schedules-page,
+  .schedules-page,
   .login-page,
   .register-container,
   .pagina,
@@ -58,6 +72,7 @@ html[data-theme="oscuro"] :is(
 
 html[data-theme="oscuro"] :is(
   .sidebar,
+  .persistent-menu,
   .welcome,
   .card,
   .tutorias,
@@ -71,6 +86,10 @@ html[data-theme="oscuro"] :is(
   .request-card,
   .create-card,
   .appointment-form,
+  .schedule-form,
+  .schedule-list,
+  .schedule-card,
+  .summary-card,
   .appointments-list,
   .appointment-card,
   .details-card,
@@ -95,6 +114,8 @@ html[data-theme="oscuro"] :is(
   .teachers-page,
   .appointment-page,
   .appointments-page,
+  .subject-schedules-page,
+  .schedules-page,
   .login-page,
   .register-container,
   .pagina,
@@ -139,15 +160,18 @@ html[data-theme="oscuro"] :is(.success, .correcto) {
 }
 
 html[data-theme="oscuro"] :is(
-  .folder-card,
+  .course-detail-card,
   .empty-state,
   .profile-image,
+  .profile-preview,
   .filter,
   .attendance-row,
   .setting-icon,
   .avatar,
   .student-avatar,
   .course-icon,
+  .summary-card,
+  .schedule-card,
   .message:not(.error):not(.success),
   .contact-button
 ) {
@@ -164,6 +188,8 @@ html[data-theme="oscuro"] :is(
   .teachers-page,
   .appointment-page,
   .appointments-page,
+  .subject-schedules-page,
+  .schedules-page,
   .login-page,
   .register-container,
   .pagina,
@@ -183,13 +209,17 @@ html[data-theme="oscuro"] :is(
   .contact-title,
   .contact-info,
   .copyright,
-  .course-name,
   .contact,
   .no-students,
   .empty,
   .profile-name,
   .request-details time,
   .tutoria-empty,
+  .schedule-card span,
+  .summary-card span,
+  .month-filter,
+  .student-contact,
+  .phone-input > span,
   .subtitle,
   .descripcion,
   .register,
@@ -207,6 +237,7 @@ html[data-theme="oscuro"] :is(
   .teachers-page,
   .appointment-page,
   .appointments-page,
+  .schedules-page,
   .login-page,
   .register-container,
   .pagina,
@@ -231,9 +262,154 @@ html[data-theme="oscuro"] :is(.courses-page, .reports-page) :is(thead, th) {
   background-color: #273449;
 }
 
+html[data-theme="oscuro"] .schedule-card {
+  background-color: transparent;
+}
+
+html[data-theme="oscuro"] .appointments-page .appointment-card {
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .appointments-page :is(.tutoria-filters, .month-filter input) {
+  background-color: #1f2937;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .appointments-page :is(.filter-field, .clear-filters) {
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .appointments-page .filter-field :is(input, select) {
+  background-color: #111827;
+  border-color: #4b5563;
+  color: #f9fafb;
+}
+
+html[data-theme="oscuro"] .appointments-page .clear-filters {
+  border-color: #818cf8;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] .teachers-page .assignment-filters,
+html[data-theme="oscuro"] .teachers-page .subject-option {
+  background-color: #273449;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .teachers-page .assignment-filters label {
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .teachers-page .assignment-filters select {
+  background-color: #111827;
+  border-color: #4b5563;
+  color: #f9fafb;
+}
+
+html[data-theme="oscuro"] .teachers-page .clear-assignment-filters {
+  border-color: #818cf8;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] .attendance-page {
+  background-color: #111827;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .subject-schedules-page .subject-schedules-card {
+  background-color: #1f2937;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .subject-schedules-page .subject-schedule {
+  border-bottom-color: #374151;
+}
+
+html[data-theme="oscuro"] .subject-schedules-page .schedule-label,
+html[data-theme="oscuro"] .subject-schedules-page .page-header p {
+  color: #9ca3af;
+}
+
+html[data-theme="oscuro"] .attendance-page :is(.attendance-filters, .attendance-content) {
+  background-color: #1f2937;
+  border-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .attendance-page :is(.attendance-filters label, th, td) {
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .attendance-page :is(input, select) {
+  background-color: #111827;
+  border-color: #4b5563;
+  color: #f9fafb;
+}
+
+html[data-theme="oscuro"] .attendance-page th,
+html[data-theme="oscuro"] .attendance-page td {
+  border-bottom-color: #374151;
+}
+
+html[data-theme="oscuro"] .attendance-page th {
+  background-color: #273449;
+}
+
+html[data-theme="oscuro"] .attendance-page .clear-button {
+  border-color: #818cf8;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] .appointments-page .attendance-row {
+  border-bottom-color: #374151;
+}
+
+html[data-theme="oscuro"] .appointment-page .week-date-control .week-arrow {
+  border-color: #4b5563;
+  background-color: #273449;
+  color: #c7d2fe;
+}
+
+html[data-theme="oscuro"] .appointments-page .appointment-card span,
+html[data-theme="oscuro"] .teachers-page .request-details span,
+html[data-theme="oscuro"] .settings-page .profile-form > label {
+  color: #9ca3af;
+}
+
+html[data-theme="oscuro"] .settings-page .remove-profile-photo {
+  color: #cbd5e1;
+}
+
+html[data-theme="oscuro"] .courses-page .course-open-button {
+  color: #e5e7eb;
+}
+
+html[data-theme="oscuro"] .courses-page .phone-input {
+  background-color: #111827;
+  border-color: #4b5563;
+}
+
 html[data-theme="oscuro"] .courses-page tbody tr:hover,
 html[data-theme="oscuro"] .home .tutoria:hover {
   background-color: #273449;
+}
+
+html[data-theme="oscuro"] .home .pending-tutoria {
+  background-color: #1f2937;
+  border-color: #374151;
+}
+
+html[data-theme="oscuro"] .home .pending-tutoria:hover {
+  background-color: #273449;
+  border-color: #6366f1;
+}
+
+html[data-theme="oscuro"] .home .pending-tutoria-main small,
+html[data-theme="oscuro"] .home .pending-tutoria-date {
+  color: #9ca3af;
 }
 
 html[data-theme="oscuro"] .settings-page .action-button {

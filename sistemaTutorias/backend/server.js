@@ -16,7 +16,7 @@ const sesiones = new Map()
 const DURACION_SESION_MS = 12 * 60 * 60 * 1000
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/+$/, "")
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
-const CURSOS_VALIDOS = ["1ro", "2do", "3ro", "4to"]
+const CURSOS_VALIDOS = ["1ro", "2do", "3ro", "4to", "5to"]
 const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 const ROLES_REGISTRABLES = [...ROLES_ADMINISTRATIVOS, "profesor"]
 const CORREO_APROBACIONES = "escuelaproa1@gmail.com"
@@ -40,13 +40,16 @@ async function leerUsuarios() {
       salt: fila.salt,
       passwordHash: fila.password_hash,
       rol: fila.role,
+      nombre: fila.first_name || "",
+      apellido: fila.last_name || "",
       cursosAsignados: Array.isArray(fila.courses_assigned) ? fila.courses_assigned : [],
-      materiasAsignadas: Array.isArray(fila.subjects_assigned) ? fila.subjects_assigned : []
+      materiasAsignadas: Array.isArray(fila.subjects_assigned) ? fila.subjects_assigned : [],
+      asignacionesDocentes: Array.isArray(fila.course_subject_assignments) ? fila.course_subject_assignments : []
     }]))
   }
 
   const query = new URLSearchParams({
-    select: "email,salt,password_hash,role,courses_assigned,subjects_assigned"
+    select: "email,salt,password_hash,role,first_name,last_name,courses_assigned,subjects_assigned,course_subject_assignments"
   })
   const filas = await solicitarSupabase(`app_users?${query}`)
   if (!Array.isArray(filas)) throw new Error("Supabase devolvió una lista de cuentas inválida.")
@@ -55,8 +58,11 @@ async function leerUsuarios() {
     salt: fila.salt,
     passwordHash: fila.password_hash,
     rol: fila.role,
+    nombre: fila.first_name || "",
+    apellido: fila.last_name || "",
     cursosAsignados: Array.isArray(fila.courses_assigned) ? fila.courses_assigned : [],
-    materiasAsignadas: Array.isArray(fila.subjects_assigned) ? fila.subjects_assigned : []
+    materiasAsignadas: Array.isArray(fila.subjects_assigned) ? fila.subjects_assigned : [],
+    asignacionesDocentes: Array.isArray(fila.course_subject_assignments) ? fila.course_subject_assignments : []
   }]))
 }
 
@@ -66,8 +72,11 @@ async function guardarUsuarios(usuarios) {
     salt: datos.salt,
     password_hash: datos.passwordHash,
     role: datos.rol,
+    first_name: datos.nombre || "",
+    last_name: datos.apellido || "",
     courses_assigned: cursosAsignadosPara(datos),
-    subjects_assigned: materiasAsignadasPara(datos)
+    subjects_assigned: materiasAsignadasPara(datos),
+    course_subject_assignments: asignacionesDocentesPara(datos)
   }))
   if (LOCAL_MODE) {
     await almacenamientoLocal.replaceTable("app_users", filas)
@@ -89,11 +98,13 @@ async function leerSolicitudesRegistro() {
       salt: fila.salt,
       passwordHash: fila.password_hash,
       rol: fila.role,
+      nombre: fila.first_name || "",
+      apellido: fila.last_name || "",
       fecha: fila.created_at
     }]))
   }
 
-  const query = new URLSearchParams({ select: "email,salt,password_hash,role,created_at" })
+  const query = new URLSearchParams({ select: "email,salt,password_hash,role,first_name,last_name,created_at" })
   const filas = await solicitarSupabase(`registration_requests?${query}`)
   if (!Array.isArray(filas)) throw new Error("Supabase devolvió una lista de solicitudes inválida.")
 
@@ -101,6 +112,8 @@ async function leerSolicitudesRegistro() {
     salt: fila.salt,
     passwordHash: fila.password_hash,
     rol: fila.role,
+    nombre: fila.first_name || "",
+    apellido: fila.last_name || "",
     fecha: fila.created_at
   }]))
 }
@@ -112,8 +125,11 @@ async function crearUsuario(email, datos) {
       salt: datos.salt,
       password_hash: datos.passwordHash,
       role: datos.rol,
+      first_name: datos.nombre || "",
+      last_name: datos.apellido || "",
       courses_assigned: cursosAsignadosPara(datos),
-      subjects_assigned: materiasAsignadasPara(datos)
+      subjects_assigned: materiasAsignadasPara(datos),
+      course_subject_assignments: asignacionesDocentesPara(datos)
     }])
     return
   }
@@ -126,8 +142,11 @@ async function crearUsuario(email, datos) {
       salt: datos.salt,
       password_hash: datos.passwordHash,
       role: datos.rol,
+      first_name: datos.nombre || "",
+      last_name: datos.apellido || "",
       courses_assigned: cursosAsignadosPara(datos),
-      subjects_assigned: materiasAsignadasPara(datos)
+      subjects_assigned: materiasAsignadasPara(datos),
+      course_subject_assignments: asignacionesDocentesPara(datos)
     })
   })
 }
@@ -148,8 +167,11 @@ async function actualizarUsuario(email, cambios) {
     if (cambios.salt !== undefined) actualizacion.salt = cambios.salt
     if (cambios.passwordHash !== undefined) actualizacion.password_hash = cambios.passwordHash
     if (cambios.rol !== undefined) actualizacion.role = cambios.rol
+    if (cambios.nombre !== undefined) actualizacion.first_name = cambios.nombre
+    if (cambios.apellido !== undefined) actualizacion.last_name = cambios.apellido
     if (cambios.cursosAsignados !== undefined) actualizacion.courses_assigned = cambios.cursosAsignados
     if (cambios.materiasAsignadas !== undefined) actualizacion.subjects_assigned = cambios.materiasAsignadas
+    if (cambios.asignacionesDocentes !== undefined) actualizacion.course_subject_assignments = cambios.asignacionesDocentes
     await almacenamientoLocal.updateRows("app_users", fila => fila.email === email, actualizacion)
     return
   }
@@ -159,8 +181,11 @@ async function actualizarUsuario(email, cambios) {
   if (cambios.salt !== undefined) fila.salt = cambios.salt
   if (cambios.passwordHash !== undefined) fila.password_hash = cambios.passwordHash
   if (cambios.rol !== undefined) fila.role = cambios.rol
+  if (cambios.nombre !== undefined) fila.first_name = cambios.nombre
+  if (cambios.apellido !== undefined) fila.last_name = cambios.apellido
   if (cambios.cursosAsignados !== undefined) fila.courses_assigned = cambios.cursosAsignados
   if (cambios.materiasAsignadas !== undefined) fila.subjects_assigned = cambios.materiasAsignadas
+  if (cambios.asignacionesDocentes !== undefined) fila.course_subject_assignments = cambios.asignacionesDocentes
   await solicitarSupabase(`app_users?${query}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
@@ -175,6 +200,8 @@ async function crearSolicitudRegistro(email, solicitud) {
       salt: solicitud.salt,
       password_hash: solicitud.passwordHash,
       role: solicitud.rol,
+      first_name: solicitud.nombre || "",
+      last_name: solicitud.apellido || "",
       created_at: solicitud.fecha
     }])
     return
@@ -187,7 +214,9 @@ async function crearSolicitudRegistro(email, solicitud) {
       email,
       salt: solicitud.salt,
       password_hash: solicitud.passwordHash,
-      role: solicitud.rol
+      role: solicitud.rol,
+      first_name: solicitud.nombre || "",
+      last_name: solicitud.apellido || ""
     })
   })
 }
@@ -244,7 +273,12 @@ async function usuarioAutenticado(req) {
     return null
   }
 
-  return { email: sesion.email, rol: usuario.rol }
+  return {
+    email: sesion.email,
+    rol: usuario.rol,
+    nombre: usuario.nombre || "",
+    apellido: usuario.apellido || ""
+  }
 }
 
 function supabaseConfigurado(res) {
@@ -257,7 +291,7 @@ function supabaseConfigurado(res) {
 }
 
 function puedeAdministrarAsignaciones(usuario) {
-  return usuario.rol === "director"
+  return ROLES_ADMINISTRATIVOS.includes(usuario.rol)
 }
 
 function puedeAdministrarAlumnos(usuario) {
@@ -270,15 +304,31 @@ async function cursosAsignadosA(usuario) {
 }
 
 function cursosAsignadosPara(usuario) {
+  const asignaciones = asignacionesDocentesPara(usuario)
+  if (asignaciones.length) return [...new Set(asignaciones.map(asignacion => asignacion.cursoId))]
   return Array.isArray(usuario?.cursosAsignados) ? usuario.cursosAsignados : []
 }
 
 function materiasAsignadasPara(usuario) {
+  const asignaciones = asignacionesDocentesPara(usuario)
+  if (asignaciones.length) {
+    return [...new Set(asignaciones.map(asignacion => asignacion.materia))]
+  }
   return Array.isArray(usuario?.materiasAsignadas) ? usuario.materiasAsignadas : []
 }
 
+function asignacionesDocentesPara(usuario) {
+  return Array.isArray(usuario?.asignacionesDocentes)
+    ? usuario.asignacionesDocentes.filter(asignacion =>
+        asignacion &&
+        typeof asignacion.cursoId === "string" &&
+        typeof asignacion.materia === "string"
+      )
+    : []
+}
+
 function puedeGestionarTutoria(usuario, tutoria) {
-  return usuario.rol === "director" ||
+  return ROLES_ADMINISTRATIVOS.includes(usuario.rol) ||
     (usuario.rol === "profesor" && usuario.email === tutoria.teacher_email)
 }
 
@@ -342,9 +392,20 @@ app.post("/api/registro", async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase()
   const password = String(req.body.password || "")
   const rol = String(req.body.rol || "")
+  const nombre = typeof req.body.nombre === "string" ? req.body.nombre.trim() : ""
+  const apellido = typeof req.body.apellido === "string" ? req.body.apellido.trim() : ""
 
   if (!esCorreoInstitucional(email)) return res.status(400).json({ mensaje: "Debes utilizar un correo institucional (@escuelasproa.edu.ar)." })
   if (password.length < 6) return res.status(400).json({ mensaje: "La contraseña debe tener al menos 6 caracteres." })
+  if (!nombre || nombre.length > 100 || !apellido || apellido.length > 100) {
+    return res.status(400).json({ mensaje: "Ingresá nombre y apellido, con un máximo de 100 caracteres cada uno." })
+  }
+  if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(?: [A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/.test(nombre)) {
+    return res.status(400).json({ mensaje: "El nombre solo puede contener letras y espacios." })
+  }
+  if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(?: [A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/.test(apellido)) {
+    return res.status(400).json({ mensaje: "El apellido solo puede contener letras y espacios." })
+  }
   if (!ROLES_REGISTRABLES.includes(rol)) return res.status(400).json({ mensaje: "El rol seleccionado no es válido." })
   if (LOCAL_MODE && rol !== "profesor") {
     return res.status(403).json({ mensaje: "En modo local, el registro instantáneo está habilitado solo para profesores. Dirección debe crear las cuentas administrativas." })
@@ -361,6 +422,8 @@ app.post("/api/registro", async (req, res) => {
       await crearUsuario(email, {
         ...crearHash(password),
         rol,
+        nombre,
+        apellido,
         cursosAsignados: [],
         materiasAsignadas: []
       })
@@ -374,7 +437,7 @@ app.post("/api/registro", async (req, res) => {
     }
   }
 
-  const solicitud = { ...crearHash(password), rol, fecha: new Date().toISOString() }
+  const solicitud = { ...crearHash(password), rol, nombre, apellido, fecha: new Date().toISOString() }
   try {
     const solicitudes = await leerSolicitudesRegistro()
     if (solicitudes[email]) return res.status(409).json({ mensaje: "Ya existe una solicitud pendiente para ese correo." })
@@ -407,14 +470,14 @@ app.post("/api/registro", async (req, res) => {
     })
   }
 
-  res.status(201).json({ mensaje: "Solicitud enviada por correo. La cuenta estará disponible cuando dirección la apruebe." })
+  res.status(201).json({ mensaje: "Solicitud enviada por correo. El Equipo de Gestión deberá aprobarla antes de activar la cuenta." })
 })
 
 app.get("/api/solicitudes-registro", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede revisar solicitudes de registro." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede revisar solicitudes de registro." })
   }
 
   try {
@@ -422,6 +485,8 @@ app.get("/api/solicitudes-registro", async (req, res) => {
     res.json({
       solicitudes: Object.entries(solicitudes).map(([email, solicitud]) => ({
         email,
+        nombre: solicitud.nombre,
+        apellido: solicitud.apellido,
         rol: solicitud.rol,
         fecha: solicitud.fecha
       }))
@@ -436,7 +501,7 @@ app.post("/api/solicitudes-registro/:email/aprobar", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede aprobar solicitudes de registro." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede aprobar solicitudes de registro." })
   }
 
   const email = req.params.email.trim().toLowerCase()
@@ -452,6 +517,8 @@ app.post("/api/solicitudes-registro/:email/aprobar", async (req, res) => {
       salt: solicitud.salt,
       passwordHash: solicitud.passwordHash,
       rol: solicitud.rol,
+      nombre: solicitud.nombre,
+      apellido: solicitud.apellido,
       cursosAsignados: [],
       materiasAsignadas: []
     })
@@ -470,7 +537,7 @@ app.delete("/api/solicitudes-registro/:email", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede rechazar solicitudes de registro." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede rechazar solicitudes de registro." })
   }
 
   const email = req.params.email.trim().toLowerCase()
@@ -504,16 +571,187 @@ app.post("/api/login", async (req, res) => {
 
   res.json({
     mensaje: "Inicio de sesión correcto.",
-    usuario: { email, rol: usuario.rol },
+    usuario: {
+      email,
+      rol: usuario.rol,
+      nombre: usuario.nombre || "",
+      apellido: usuario.apellido || ""
+    },
     sessionToken: crearSesion(email)
   })
+})
+
+app.get("/api/usuarios", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar cuentas." })
+  }
+
+  const usuarios = await leerUsuarios()
+  res.json({
+    usuarios: Object.entries(usuarios).map(([email, datos]) => ({
+      email,
+      nombre: datos.nombre || "",
+      apellido: datos.apellido || "",
+      rol: datos.rol,
+      cursosAsignados: cursosAsignadosPara(datos),
+      materiasAsignadas: materiasAsignadasPara(datos),
+      asignacionesDocentes: asignacionesDocentesPara(datos)
+    }))
+  })
+})
+
+app.post("/api/usuarios", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede crear cuentas." })
+  }
+
+  const email = String(req.body?.email || "").trim().toLowerCase()
+  const nombre = typeof req.body?.nombre === "string" ? req.body.nombre.trim() : ""
+  const apellido = typeof req.body?.apellido === "string" ? req.body.apellido.trim() : ""
+  const password = String(req.body?.password || "")
+  const rol = String(req.body?.rol || "")
+  if (!esCorreoInstitucional(email)) {
+    return res.status(400).json({ mensaje: "Ingresá un correo institucional (@escuelasproa.edu.ar)." })
+  }
+  if (!nombre || nombre.length > 100 || !apellido || apellido.length > 100) {
+    return res.status(400).json({ mensaje: "Ingresá nombre y apellido, con un máximo de 100 caracteres cada uno." })
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ mensaje: "La contraseña inicial debe tener al menos 6 caracteres." })
+  }
+  if (!ROLES_REGISTRABLES.includes(rol)) {
+    return res.status(400).json({ mensaje: "El rol seleccionado no es válido." })
+  }
+
+  const usuarios = await leerUsuarios()
+  if (usuarios[email]) return res.status(409).json({ mensaje: "Ya existe una cuenta con ese correo." })
+
+  try {
+    await crearUsuario(email, {
+      ...crearHash(password),
+      nombre,
+      apellido,
+      rol,
+      cursosAsignados: [],
+      materiasAsignadas: [],
+      asignacionesDocentes: []
+    })
+    res.status(201).json({
+      usuario: { email, nombre, apellido, rol, cursosAsignados: [], materiasAsignadas: [], asignacionesDocentes: [] }
+    })
+  } catch (error) {
+    if (error.code === "23505" || error.status === 409) {
+      return res.status(409).json({ mensaje: "Ya existe una cuenta con ese correo." })
+    }
+    console.error("Error creando cuenta:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo crear la cuenta." })
+  }
+})
+
+app.patch("/api/usuarios/:email", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede modificar cuentas." })
+  }
+
+  const email = req.params.email.trim().toLowerCase()
+  const usuarios = await leerUsuarios()
+  const cuenta = usuarios[email]
+  if (!cuenta) return res.status(404).json({ mensaje: "No se encontró esa cuenta." })
+
+  const nombre = typeof req.body?.nombre === "string" ? req.body.nombre.trim() : cuenta.nombre || ""
+  const apellido = typeof req.body?.apellido === "string" ? req.body.apellido.trim() : cuenta.apellido || ""
+  const rol = req.body?.rol === undefined ? cuenta.rol : String(req.body.rol)
+  if (!nombre || nombre.length > 100 || !apellido || apellido.length > 100) {
+    return res.status(400).json({ mensaje: "Ingresá nombre y apellido, con un máximo de 100 caracteres cada uno." })
+  }
+  if (!ROLES_REGISTRABLES.includes(rol)) {
+    return res.status(400).json({ mensaje: "El rol seleccionado no es válido." })
+  }
+  if (ROLES_ADMINISTRATIVOS.includes(cuenta.rol) && !ROLES_ADMINISTRATIVOS.includes(rol)) {
+    const otrosAdministradores = Object.entries(usuarios)
+      .filter(([otroEmail, datos]) => otroEmail !== email && ROLES_ADMINISTRATIVOS.includes(datos.rol))
+    if (otrosAdministradores.length === 0) {
+      return res.status(409).json({ mensaje: "No se puede quitar el rol del último integrante del Equipo de Gestión." })
+    }
+  }
+
+  const actualizacion = { nombre, apellido, rol }
+  if (rol !== "profesor") {
+    actualizacion.cursosAsignados = []
+    actualizacion.materiasAsignadas = []
+    actualizacion.asignacionesDocentes = []
+  }
+
+  try {
+    await actualizarUsuario(email, actualizacion)
+    if (cuenta.rol !== rol) {
+      for (const [token, sesion] of sesiones) {
+        if (sesion.email === email) sesiones.delete(token)
+      }
+    }
+    res.json({
+      usuario: {
+        email,
+        nombre,
+        apellido,
+        rol,
+        cursosAsignados: actualizacion.cursosAsignados || cursosAsignadosPara(cuenta),
+        materiasAsignadas: actualizacion.materiasAsignadas || materiasAsignadasPara(cuenta),
+        asignacionesDocentes: actualizacion.asignacionesDocentes || asignacionesDocentesPara(cuenta)
+      }
+    })
+  } catch (error) {
+    console.error("Error actualizando cuenta:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo actualizar la cuenta." })
+  }
+})
+
+app.delete("/api/usuarios/:email", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede eliminar cuentas." })
+  }
+
+  const email = req.params.email.trim().toLowerCase()
+  if (email === usuario.email) {
+    return res.status(400).json({ mensaje: "No podés eliminar la cuenta con la que iniciaste sesión." })
+  }
+
+  const usuarios = await leerUsuarios()
+  const cuenta = usuarios[email]
+  if (!cuenta) return res.status(404).json({ mensaje: "No se encontró esa cuenta." })
+  if (ROLES_ADMINISTRATIVOS.includes(cuenta.rol)) {
+    const otrosAdministradores = Object.entries(usuarios)
+      .filter(([otroEmail, datos]) => otroEmail !== email && ROLES_ADMINISTRATIVOS.includes(datos.rol))
+    if (otrosAdministradores.length === 0) {
+      return res.status(409).json({ mensaje: "No se puede eliminar al último integrante del Equipo de Gestión." })
+    }
+  }
+
+  try {
+    await eliminarUsuario(email)
+    for (const [token, sesion] of sesiones) {
+      if (sesion.email === email) sesiones.delete(token)
+    }
+    res.json({ mensaje: "La cuenta se eliminó correctamente." })
+  } catch (error) {
+    console.error("Error eliminando cuenta:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo eliminar la cuenta." })
+  }
 })
 
 app.get("/api/profesores", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede administrar profesores." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar profesores." })
   }
 
   const usuarios = await leerUsuarios()
@@ -521,8 +759,11 @@ app.get("/api/profesores", async (req, res) => {
     .filter(([, datos]) => datos.rol === "profesor")
     .map(([email, datos]) => ({
       email,
+      nombre: datos.nombre || "",
+      apellido: datos.apellido || "",
       cursosAsignados: cursosAsignadosPara(datos),
-      materiasAsignadas: materiasAsignadasPara(datos)
+      materiasAsignadas: materiasAsignadasPara(datos),
+      asignacionesDocentes: asignacionesDocentesPara(datos)
     }))
 
   res.json({ profesores, cursos: CURSOS_VALIDOS })
@@ -532,13 +773,18 @@ app.post("/api/profesores", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede crear cuentas de profesores." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede crear cuentas de profesores." })
   }
 
   const email = String(req.body?.email || "").trim().toLowerCase()
+  const nombre = typeof req.body?.nombre === "string" ? req.body.nombre.trim() : ""
+  const apellido = typeof req.body?.apellido === "string" ? req.body.apellido.trim() : ""
   const password = String(req.body?.password || "")
   if (!esCorreoInstitucional(email)) {
     return res.status(400).json({ mensaje: "Ingresá un correo institucional (@escuelasproa.edu.ar)." })
+  }
+  if (!nombre || nombre.length > 100 || !apellido || apellido.length > 100) {
+    return res.status(400).json({ mensaje: "Ingresá nombre y apellido, con un máximo de 100 caracteres cada uno." })
   }
   if (password.length < 6) {
     return res.status(400).json({ mensaje: "La contraseña inicial debe tener al menos 6 caracteres." })
@@ -552,11 +798,14 @@ app.post("/api/profesores", async (req, res) => {
     await crearUsuario(email, {
       ...credenciales,
       rol: "profesor",
+      nombre,
+      apellido,
       cursosAsignados: [],
-      materiasAsignadas: []
+      materiasAsignadas: [],
+      asignacionesDocentes: []
     })
     res.status(201).json({
-      profesor: { email, cursosAsignados: [], materiasAsignadas: [] }
+      profesor: { email, nombre, apellido, cursosAsignados: [], materiasAsignadas: [], asignacionesDocentes: [] }
     })
   } catch (error) {
     if (error.code === "23505" || error.status === 409) {
@@ -571,7 +820,7 @@ app.put("/api/profesores/:email/asignaciones", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede asignar cursos y materias." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede asignar cursos y materias." })
   }
 
   const email = req.params.email.trim().toLowerCase()
@@ -581,25 +830,48 @@ app.put("/api/profesores/:email/asignaciones", async (req, res) => {
     return res.status(404).json({ mensaje: "No se encontró ese profesor." })
   }
 
-  const { cursosAsignados, materiasAsignadas } = req.body || {}
-  if (!Array.isArray(cursosAsignados) || cursosAsignados.some(curso => !CURSOS_VALIDOS.includes(curso))) {
-    return res.status(400).json({ mensaje: "La lista de cursos contiene valores inválidos." })
-  }
+  const { asignacionesDocentes } = req.body || {}
   if (
-    !Array.isArray(materiasAsignadas) ||
-    materiasAsignadas.some(materia => typeof materia !== "string" || !materia.trim() || materia.trim().length > 100)
+    !Array.isArray(asignacionesDocentes) ||
+    asignacionesDocentes.some(asignacion =>
+      !asignacion ||
+      typeof asignacion !== "object" ||
+      !CURSOS_VALIDOS.includes(asignacion.cursoId) ||
+      typeof asignacion.materia !== "string" ||
+      !asignacion.materia.trim() ||
+      asignacion.materia.trim().length > 100
+    )
   ) {
-    return res.status(400).json({ mensaje: "Ingresá nombres de materias de hasta 100 caracteres." })
+    return res.status(400).json({ mensaje: "Cada asignación debe incluir un curso válido y una materia de hasta 100 caracteres." })
   }
 
-  const cursosUnicos = [...new Set(cursosAsignados)]
-  const materiasUnicas = [...new Set(materiasAsignadas.map(materia => materia.trim()))]
-  profesor.cursosAsignados = cursosUnicos
-  profesor.materiasAsignadas = materiasUnicas
+  const asignacionesUnicas = []
+  const clavesAsignaciones = new Set()
+  for (const asignacion of asignacionesDocentes) {
+    const normalizada = {
+      cursoId: asignacion.cursoId,
+      materia: asignacion.materia.trim()
+    }
+    const clave = `${normalizada.cursoId}\0${normalizada.materia.toLocaleLowerCase("es")}`
+    if (!clavesAsignaciones.has(clave)) {
+      clavesAsignaciones.add(clave)
+      asignacionesUnicas.push(normalizada)
+    }
+  }
+  profesor.asignacionesDocentes = asignacionesUnicas
+  profesor.cursosAsignados = [...new Set(asignacionesUnicas.map(asignacion => asignacion.cursoId))]
+  profesor.materiasAsignadas = [...new Set(asignacionesUnicas.map(asignacion => asignacion.materia))]
 
   try {
     await guardarUsuarios(usuarios)
-    res.json({ profesor: { email, cursosAsignados: cursosUnicos, materiasAsignadas: materiasUnicas } })
+    res.json({
+      profesor: {
+        email,
+        cursosAsignados: profesor.cursosAsignados,
+        materiasAsignadas: profesor.materiasAsignadas,
+        asignacionesDocentes: asignacionesUnicas
+      }
+    })
   } catch (error) {
     console.error("Error guardando asignaciones del profesor:", error)
     res.status(500).json({ mensaje: "No se pudieron guardar las asignaciones del profesor." })
@@ -610,7 +882,7 @@ app.delete("/api/profesores/:email", async (req, res) => {
   const usuario = await usuarioAutenticado(req)
   if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
   if (!puedeAdministrarAsignaciones(usuario)) {
-    return res.status(403).json({ mensaje: "Solo dirección puede eliminar profesores." })
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede eliminar profesores." })
   }
 
   const email = req.params.email.trim().toLowerCase()
@@ -628,6 +900,325 @@ app.delete("/api/profesores/:email", async (req, res) => {
   } catch (error) {
     console.error("Error eliminando profesor:", error)
     res.status(500).json({ mensaje: "No se pudo eliminar el profesor." })
+  }
+})
+
+function validarHorarioTutoria(datos) {
+  const cursoId = typeof datos?.cursoId === "string" ? datos.cursoId : ""
+  const materia = typeof datos?.materia === "string" ? datos.materia.trim() : ""
+  const dia = Number(datos?.dia)
+  const hora = typeof datos?.hora === "string" ? datos.hora : ""
+  if (!CURSOS_VALIDOS.includes(cursoId)) return { error: "Seleccioná un curso válido." }
+  if (!materia || materia.length > 100) return { error: "Ingresá una materia de hasta 100 caracteres." }
+  if (!Number.isInteger(dia) || dia < 0 || dia > 6) return { error: "Seleccioná un día válido." }
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora)) return { error: "Ingresá un horario válido." }
+  return { cursoId, materia, dia, hora }
+}
+
+function validarMateriaCatalogo(datos) {
+  const nombre = typeof datos?.nombre === "string" ? datos.nombre.trim() : ""
+  const cursos = Array.isArray(datos?.cursos) ? [...new Set(datos.cursos)] : []
+  if (!nombre || nombre.length > 100) {
+    return { error: "Ingresá un nombre de materia de hasta 100 caracteres." }
+  }
+  if (cursos.length === 0 || cursos.some(curso => !CURSOS_VALIDOS.includes(curso))) {
+    return { error: "Seleccioná al menos un curso válido para la materia." }
+  }
+  return { nombre, cursos }
+}
+
+function materiaCatalogoPara(fila) {
+  return {
+    id: fila.id,
+    nombre: fila.name,
+    cursos: Array.isArray(fila.course_ids) ? fila.course_ids : []
+  }
+}
+
+app.get("/api/materias", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar materias." })
+  }
+
+  try {
+    const filas = LOCAL_MODE
+      ? await almacenamientoLocal.readTable("course_subject_catalog")
+      : await solicitarSupabase("course_subject_catalog?select=id,name,course_ids&order=name.asc")
+    if (!Array.isArray(filas)) throw new Error("Supabase devolvió una lista de materias inválida.")
+    res.json({
+      materias: filas.map(materiaCatalogoPara).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+    })
+  } catch (error) {
+    console.error("Error cargando el catálogo de materias:", error)
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudieron cargar las materias."
+    })
+  }
+})
+
+app.post("/api/materias", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede crear materias." })
+  }
+  const validacion = validarMateriaCatalogo(req.body)
+  if (validacion.error) return res.status(400).json({ mensaje: validacion.error })
+
+  try {
+    const fila = {
+      id: crypto.randomUUID(),
+      name: validacion.nombre,
+      course_ids: validacion.cursos,
+      created_at: new Date().toISOString()
+    }
+    if (LOCAL_MODE) {
+      await almacenamientoLocal.insertRows("course_subject_catalog", [fila])
+    } else {
+      await solicitarSupabase("course_subject_catalog", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(fila)
+      })
+    }
+    res.status(201).json({ materia: materiaCatalogoPara(fila) })
+  } catch (error) {
+    if (error.code === "23505" || error.status === 409) {
+      return res.status(409).json({ mensaje: "Ya existe una materia con ese nombre." })
+    }
+    console.error("Error creando materia:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo crear la materia." })
+  }
+})
+
+app.put("/api/materias/:id", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede asignar materias a cursos." })
+  }
+  if (!UUID_VALIDO.test(req.params.id)) return res.status(400).json({ mensaje: "La materia seleccionada no es válida." })
+  const cursosRecibidos = Array.isArray(req.body?.cursos) ? req.body.cursos : []
+  const cursos = [...new Set(cursosRecibidos)]
+  if (cursos.length === 0 || cursos.some(curso => !CURSOS_VALIDOS.includes(curso))) {
+    return res.status(400).json({ mensaje: "Seleccioná al menos un curso válido para la materia." })
+  }
+
+  try {
+    let fila
+    if (LOCAL_MODE) {
+      const existentes = await almacenamientoLocal.readTable("course_subject_catalog")
+      fila = existentes.find(materia => materia.id === req.params.id)
+      if (fila) {
+        await almacenamientoLocal.updateRows(
+          "course_subject_catalog",
+          materia => materia.id === req.params.id,
+          { course_ids: cursos }
+        )
+        fila = { ...fila, course_ids: cursos }
+      }
+    } else {
+      const query = new URLSearchParams({
+        id: `eq.${req.params.id}`,
+        select: "id,name,course_ids"
+      })
+      const filas = await solicitarSupabase(`course_subject_catalog?${query}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ course_ids: cursos })
+      })
+      fila = Array.isArray(filas) ? filas[0] : null
+    }
+    if (!fila) return res.status(404).json({ mensaje: "No se encontró esa materia." })
+    res.json({ materia: materiaCatalogoPara(fila) })
+  } catch (error) {
+    console.error("Error actualizando cursos de la materia:", error)
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudieron actualizar los cursos de la materia."
+    })
+  }
+})
+
+app.get("/api/horarios", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar horarios." })
+  }
+
+  try {
+    const horarios = LOCAL_MODE
+      ? await almacenamientoLocal.readTable("tutoring_schedules")
+      : await solicitarSupabase("tutoring_schedules?select=id,course_id,subject,weekday,start_time&order=course_id.asc,subject.asc")
+    if (!Array.isArray(horarios)) throw new Error("Supabase devolvió una lista de horarios inválida.")
+    res.json({
+      horarios: horarios.map(horario => ({
+        id: horario.id,
+        cursoId: horario.course_id,
+        materia: horario.subject,
+        dia: horario.weekday,
+        hora: String(horario.start_time).slice(0, 5)
+      }))
+    })
+  } catch (error) {
+    console.error("Error cargando los horarios de tutoría:", error)
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudieron cargar los horarios de tutoría."
+    })
+  }
+})
+
+app.post("/api/horarios", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar horarios." })
+  }
+  const validacion = validarHorarioTutoria(req.body)
+  if (validacion.error) return res.status(400).json({ mensaje: validacion.error })
+
+  try {
+    const fila = {
+      id: crypto.randomUUID(),
+      course_id: validacion.cursoId,
+      subject: validacion.materia,
+      weekday: validacion.dia,
+      start_time: validacion.hora,
+      updated_by: usuario.email,
+      updated_at: new Date().toISOString()
+    }
+    if (LOCAL_MODE) {
+      await almacenamientoLocal.insertRows("tutoring_schedules", [fila])
+    } else {
+      await solicitarSupabase("tutoring_schedules", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(fila)
+      })
+    }
+    res.status(201).json({
+      horario: { id: fila.id, cursoId: fila.course_id, materia: fila.subject, dia: fila.weekday, hora: fila.start_time }
+    })
+  } catch (error) {
+    if (error.code === "23505" || error.status === 409) {
+      return res.status(409).json({ mensaje: "Ya existe un horario para ese curso y materia." })
+    }
+    console.error("Error guardando el horario de tutoría:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo guardar el horario de tutoría." })
+  }
+})
+
+app.put("/api/horarios/:id", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar horarios." })
+  }
+  if (!UUID_VALIDO.test(req.params.id)) return res.status(400).json({ mensaje: "El horario seleccionado no es válido." })
+  const validacion = validarHorarioTutoria(req.body)
+  if (validacion.error) return res.status(400).json({ mensaje: validacion.error })
+
+  try {
+    const cambio = {
+      course_id: validacion.cursoId,
+      subject: validacion.materia,
+      weekday: validacion.dia,
+      start_time: validacion.hora,
+      updated_by: usuario.email,
+      updated_at: new Date().toISOString()
+    }
+    let existe
+    if (LOCAL_MODE) {
+      const horarios = await almacenamientoLocal.readTable("tutoring_schedules")
+      existe = horarios.some(horario => horario.id === req.params.id)
+      if (existe) {
+        await almacenamientoLocal.updateRows("tutoring_schedules", horario => horario.id === req.params.id, cambio)
+      }
+    } else {
+      const query = new URLSearchParams({ select: "id", id: `eq.${req.params.id}` })
+      const filas = await solicitarSupabase(`tutoring_schedules?${query}`)
+      existe = Array.isArray(filas) && filas.length > 0
+      if (existe) {
+        const updateQuery = new URLSearchParams({ id: `eq.${req.params.id}` })
+        await solicitarSupabase(`tutoring_schedules?${updateQuery}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify(cambio)
+        })
+      }
+    }
+    if (!existe) return res.status(404).json({ mensaje: "No se encontró ese horario." })
+    res.json({
+      horario: {
+        id: req.params.id,
+        cursoId: cambio.course_id,
+        materia: cambio.subject,
+        dia: cambio.weekday,
+        hora: cambio.start_time
+      }
+    })
+  } catch (error) {
+    if (error.code === "23505" || error.status === 409) {
+      return res.status(409).json({ mensaje: "Ya existe un horario para ese curso y materia." })
+    }
+    console.error("Error actualizando el horario de tutoría:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo actualizar el horario." })
+  }
+})
+
+app.delete("/api/horarios/:id", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede administrar horarios." })
+  }
+  if (!UUID_VALIDO.test(req.params.id)) return res.status(400).json({ mensaje: "El horario seleccionado no es válido." })
+
+  try {
+    if (LOCAL_MODE) {
+      await almacenamientoLocal.deleteRows("tutoring_schedules", horario => horario.id === req.params.id)
+    } else {
+      const query = new URLSearchParams({ id: `eq.${req.params.id}` })
+      await solicitarSupabase(`tutoring_schedules?${query}`, { method: "DELETE" })
+    }
+    res.json({ mensaje: "El horario se eliminó correctamente." })
+  } catch (error) {
+    console.error("Error eliminando el horario de tutoría:", error)
+    res.status(error.status === 503 ? 503 : 500).json({ mensaje: "No se pudo eliminar el horario." })
+  }
+})
+
+app.get("/api/dashboard/resumen", async (req, res) => {
+  const usuario = await usuarioAutenticado(req)
+  if (!usuario) return res.status(401).json({ mensaje: "Tu sesión venció. Volvé a iniciar sesión." })
+  if (!puedeAdministrarAsignaciones(usuario)) {
+    return res.status(403).json({ mensaje: "Solo el Equipo de Gestión puede ver el resumen administrativo." })
+  }
+  if (!supabaseConfigurado(res)) return
+
+  try {
+    const [usuarios, estudiantes, tutorias] = await Promise.all([
+      leerUsuarios(),
+      LOCAL_MODE
+        ? almacenamientoLocal.readTable("course_students")
+        : solicitarSupabase("course_students?select=id"),
+      LOCAL_MODE
+        ? almacenamientoLocal.readTable("tutorias")
+        : solicitarSupabase("tutorias?select=id")
+    ])
+    res.json({
+      cursos: CURSOS_VALIDOS.length,
+      profesores: Object.values(usuarios).filter(cuenta => cuenta.rol === "profesor").length,
+      estudiantes: estudiantes.length,
+      tutorias: tutorias.length
+    })
+  } catch (error) {
+    console.error("Error cargando el resumen administrativo:", error)
+    res.status(error.status === 503 ? 503 : 500).json({
+      mensaje: error.status === 503 ? error.message : "No se pudo cargar el resumen administrativo."
+    })
   }
 })
 
@@ -787,6 +1378,12 @@ app.post("/api/cursos/:cursoId/alumnos", async (req, res) => {
   if (!nombre || nombre.length > 100 || !apellido || apellido.length > 100) {
     return res.status(400).json({ mensaje: "Ingresá nombre y apellido, con un máximo de 100 caracteres cada uno." })
   }
+  if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(?: [A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/.test(nombre)) {
+    return res.status(400).json({ mensaje: "El nombre solo puede contener letras y espacios." })
+  }
+  if (!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(?: [A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/.test(apellido)) {
+    return res.status(400).json({ mensaje: "El apellido solo puede contener letras y espacios." })
+  }
   if (correo.length > 254 || !esCorreoInstitucional(correo)) {
     return res.status(400).json({ mensaje: "El correo debe ser institucional y terminar en @escuelasproa.edu.ar." })
   }
@@ -885,9 +1482,22 @@ app.get("/api/tutorias/opciones", async (req, res) => {
   try {
     const usuarios = await leerUsuarios()
     const datosProfesor = usuarios[usuario.email]
+    const horarios = LOCAL_MODE
+      ? await almacenamientoLocal.readTable("tutoring_schedules")
+      : await solicitarSupabase("tutoring_schedules?select=id,course_id,subject,weekday,start_time")
+    const disponibilidades = horarios
+      .filter(horario => asignacionesDocentesPara(datosProfesor).some(asignacion =>
+        asignacion.cursoId === horario.course_id &&
+        asignacion.materia.toLocaleLowerCase("es") === horario.subject.toLocaleLowerCase("es")
+      ))
+      .map(horario => ({
+        cursoId: horario.course_id,
+        materia: horario.subject,
+        dia: horario.weekday,
+        hora: String(horario.start_time).slice(0, 5)
+      }))
     res.json({
-      cursos: cursosAsignadosPara(datosProfesor).filter(curso => CURSOS_VALIDOS.includes(curso)),
-      materias: materiasAsignadasPara(datosProfesor)
+      disponibilidades
     })
   } catch (error) {
     console.error("Error cargando cursos y materias del profesor:", error)
@@ -917,7 +1527,15 @@ app.get("/api/tutorias", async (req, res) => {
         .sort((a, b) => `${a.scheduled_date} ${a.scheduled_time}`.localeCompare(`${b.scheduled_date} ${b.scheduled_time}`))
       : await solicitarSupabase(`tutorias?${query}`)
     if (!Array.isArray(tutorias)) throw new Error("Supabase devolvió una lista de tutorías inválida.")
-    res.json({ tutorias })
+    const usuarios = await leerUsuarios()
+    res.json({
+      tutorias: tutorias.map(tutoria => ({
+        ...tutoria,
+        teacher_name: [usuarios[tutoria.teacher_email]?.nombre, usuarios[tutoria.teacher_email]?.apellido]
+          .filter(Boolean)
+          .join(" ") || "Nombre no configurado"
+      }))
+    })
   } catch (error) {
     console.error(`Error cargando tutorías${LOCAL_MODE ? " localmente" : " desde Supabase"}:`, error)
     res.status(error.status === 503 ? 503 : 500).json({
@@ -963,11 +1581,33 @@ app.post("/api/tutorias", async (req, res) => {
   try {
     const usuarios = await leerUsuarios()
     const datosProfesor = usuarios[usuario.email]
-    if (!cursosAsignadosPara(datosProfesor).includes(cursoId)) {
-      return res.status(403).json({ mensaje: "Solo podés elegir cursos asignados por dirección." })
+    const asignacionPermitida = asignacionesDocentesPara(datosProfesor).some(asignacion =>
+      asignacion.cursoId === cursoId &&
+      asignacion.materia.toLocaleLowerCase("es") === materia.toLocaleLowerCase("es")
+    )
+    if (!asignacionPermitida) {
+      return res.status(403).json({ mensaje: "El Equipo de Gestión no te asignó esa materia para el curso seleccionado." })
     }
-    if (!materiasAsignadasPara(datosProfesor).includes(materia)) {
-      return res.status(403).json({ mensaje: "Solo podés elegir materias asignadas por dirección." })
+    const horarioQuery = new URLSearchParams({
+      select: "weekday,start_time",
+      course_id: `eq.${cursoId}`,
+      subject: `eq.${materia}`
+    })
+    const horarios = LOCAL_MODE
+      ? (await almacenamientoLocal.readTable("tutoring_schedules"))
+        .filter(horario => horario.course_id === cursoId && horario.subject === materia)
+      : await solicitarSupabase(`tutoring_schedules?${horarioQuery}`)
+    const horarioPermitido = Array.isArray(horarios) ? horarios[0] : null
+    if (!horarioPermitido) {
+      return res.status(403).json({ mensaje: "El Equipo de Gestión todavía no configuró un horario para ese curso y materia." })
+    }
+    if (
+      fechaParseada.getUTCDay() !== Number(horarioPermitido.weekday) ||
+      String(horarioPermitido.start_time).slice(0, 5) !== hora
+    ) {
+      return res.status(400).json({
+        mensaje: "La fecha y la hora deben coincidir con la disponibilidad definida por el Equipo de Gestión."
+      })
     }
 
     const alumnosQuery = new URLSearchParams({
@@ -1079,6 +1719,10 @@ app.get("/api/tutorias/:tutoriaId", async (req, res) => {
     ) {
       return res.status(403).json({ mensaje: "No tenés permiso para ver esta tutoría." })
     }
+    const usuarios = await leerUsuarios()
+    tutoria.teacher_name = [usuarios[tutoria.teacher_email]?.nombre, usuarios[tutoria.teacher_email]?.apellido]
+      .filter(Boolean)
+      .join(" ") || "Nombre no configurado"
 
     const asistentesQuery = new URLSearchParams({
       select: "id,student_id,student_name,attendance_status",
@@ -1131,7 +1775,7 @@ app.patch("/api/tutorias/:tutoriaId/asistencia", async (req, res) => {
       : Array.isArray(tutorias) ? tutorias[0] : null
     if (!tutoria) return res.status(404).json({ mensaje: "No se encontró esa tutoría." })
     if (!puedeGestionarTutoria(usuario, tutoria)) {
-      return res.status(403).json({ mensaje: "Solo el profesor responsable o dirección pueden registrar asistencia." })
+      return res.status(403).json({ mensaje: "Solo el profesor responsable o el Equipo de Gestión pueden registrar asistencia." })
     }
 
     const ids = [...new Set(req.body.asistencias.map(asistencia => asistencia.id))]

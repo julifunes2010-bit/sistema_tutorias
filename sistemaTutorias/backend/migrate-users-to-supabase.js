@@ -51,7 +51,8 @@ const usuarios = Object.entries(usuariosLocales).map(([email, datos]) => ({
   password_hash: datos.passwordHash,
   role: datos.rol,
   courses_assigned: Array.isArray(datos.cursosAsignados) ? datos.cursosAsignados : [],
-  subjects_assigned: Array.isArray(datos.materiasAsignadas) ? datos.materiasAsignadas : []
+  subjects_assigned: Array.isArray(datos.materiasAsignadas) ? datos.materiasAsignadas : [],
+  course_subject_assignments: Array.isArray(datos.asignacionesDocentes) ? datos.asignacionesDocentes : []
 }))
 const solicitudes = Object.entries(solicitudesLocales).map(([email, datos]) => ({
   email,

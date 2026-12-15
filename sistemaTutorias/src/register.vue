@@ -5,9 +5,15 @@
       <p>Registrate con tu correo institucional</p>
 
       <form @submit.prevent="registrarse">
+        <label for="nombre">Nombre</label>
+        <input id="nombre" v-model="nombre" type="text" maxlength="100" placeholder="Tu nombre" required />
+
+        <label for="apellido">Apellido</label>
+        <input id="apellido" v-model="apellido" type="text" maxlength="100" placeholder="Tu apellido" required />
+
         <label for="email">Correo institucional</label>
         <input id="email" type="email" v-model="email" placeholder="Tu correo institucional" required />
-        <p v-if="email && !esCorreoInstitucional" class="error">Debes utilizar un correo institucional.</p>
+        <p v-if="email && !esCorreoInstitucional" class="error">Ingresá un correo institucional.</p>
 
         <label for="password">Contraseña</label>
         <input id="password" type="password" v-model="password" placeholder="Ingresá tu contraseña" required />
@@ -25,8 +31,8 @@
         </select>
         <p class="role-notice">
           {{ modoLocal
-            ? "En modo local, las cuentas de profesor se activan al instante. Las cuentas administrativas las crea dirección."
-            : "Tu cuenta se creará cuando dirección apruebe la solicitud." }}
+            ? "En modo local, las cuentas de profesor se activan al instante. El Equipo de Gestión crea las cuentas administrativas."
+            : "El Equipo de Gestión aprobará tu solicitud antes de activar la cuenta." }}
         </p>
 
         <p v-if="error" class="error">{{ error }}</p>
@@ -48,10 +54,12 @@
 <script setup>
 import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
+import { solicitarApiPublica } from "./api.js"
 
-const API = "http://localhost:3000/api"
 const router = useRouter()
 const email = ref("")
+const nombre = ref("")
+const apellido = ref("")
 const password = ref("")
 const confirmPassword = ref("")
 const rol = ref("profesor")
@@ -65,9 +73,7 @@ const esCorreoInstitucional = computed(() => /^[a-zA-Z0-9._%+-]+@escuelasproa\.e
 
 onMounted(async () => {
   try {
-    const respuesta = await fetch(`${API}/health`)
-    const datos = await respuesta.json()
-    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo consultar el servidor.")
+    const datos = await solicitarApiPublica("/health")
     modoLocal.value = datos.modo === "local"
   } catch (e) {
     error.value = e instanceof TypeError
@@ -83,19 +89,26 @@ async function registrarse() {
   correcto.value = ""
   const correo = email.value.trim().toLowerCase()
 
+  if (!nombre.value.trim() || !apellido.value.trim()) return (error.value = "Ingresá tu nombre y apellido.")
+  if (nombre.value.trim().length > 100 || apellido.value.trim().length > 100) {
+    return (error.value = "El nombre y el apellido deben tener como máximo 100 caracteres.")
+  }
   if (!esCorreoInstitucional.value) return (error.value = "El correo ingresado no es institucional.")
   if (password.value.length < 6) return (error.value = "La contraseña debe tener al menos 6 caracteres.")
   if (password.value !== confirmPassword.value) return (error.value = "Las contraseñas no coinciden.")
 
   cargando.value = true
   try {
-    const respuesta = await fetch(`${API}/registro`, {
+    const datos = await solicitarApiPublica("/registro", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: correo, password: password.value, rol: rol.value })
+      body: JSON.stringify({
+        email: correo,
+        nombre: nombre.value.trim(),
+        apellido: apellido.value.trim(),
+        password: password.value,
+        rol: rol.value
+      })
     })
-    const datos = await respuesta.json().catch(() => ({}))
-    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo crear la cuenta.")
     correcto.value = datos.mensaje || "La cuenta se creó correctamente."
     setTimeout(() => router.push("/"), 2500)
   } catch (e) {

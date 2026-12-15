@@ -36,6 +36,7 @@
 <script setup>
 import { ref } from "vue"
 import { useRouter } from "vue-router"
+import { solicitarApiPublica } from "./api.js"
 
 const router = useRouter()
 const email = ref("")
@@ -51,22 +52,17 @@ const enviarCodigo = async () => {
   mensaje.value = ""
 
   if (!esCorreoInstitucional()) {
-    error.value = "Debes utilizar un correo institucional (@escuelasproa.edu.ar)."
+    error.value = "Ingresá un correo institucional (@escuelasproa.edu.ar)."
     return
   }
 
   cargando.value = true
 
   try {
-    const respuesta = await fetch("http://localhost:3000/api/enviar-codigo", {
+    await solicitarApiPublica("/enviar-codigo", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: email.value.trim() })
     })
-
-    const datos = await respuesta.json()
-
-    if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo enviar el código.")
 
     mensaje.value = "Código enviado correctamente a tu correo."
 

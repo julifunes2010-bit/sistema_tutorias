@@ -12,6 +12,8 @@ function createEmptyDatabase() {
       app_users: [],
       registration_requests: [],
       course_students: [],
+      course_subject_catalog: [],
+      tutoring_schedules: [],
       tutorias: [],
       tutoria_students: []
     }
@@ -86,6 +88,8 @@ export function createLocalStorage(filePath = process.env.LOCAL_DATA_FILE || DEF
         const uniques = {
           app_users: [["email"]],
           registration_requests: [["email"]],
+          course_subject_catalog: [["name"]],
+          tutoring_schedules: [["course_id", "subject"]],
           course_students: [["course_id", "name", "last_name"]],
           tutoria_students: [["tutoria_id", "student_id"]]
         }[table] || []
@@ -94,6 +98,10 @@ export function createLocalStorage(filePath = process.env.LOCAL_DATA_FILE || DEF
           const uniqueKey = row => uniqueFields.map(field => {
             const value = row[field] ?? ""
             if (table === "course_students" && ["name", "last_name"].includes(field) && typeof value === "string") {
+              return value.trim().toLocaleLowerCase("es")
+            }
+            if (["tutoring_schedules", "course_subject_catalog"].includes(table) &&
+              ["subject", "name"].includes(field) && typeof value === "string") {
               return value.trim().toLocaleLowerCase("es")
             }
             return value
@@ -120,6 +128,34 @@ export function createLocalStorage(filePath = process.env.LOCAL_DATA_FILE || DEF
       return serialize(async () => {
         const database = await readDatabase()
         const rows = database.tables[table] || []
+        if (table === "tutoring_schedules") {
+          const updatedRows = rows.map(row => predicate(row) ? { ...row, ...structuredClone(update) } : row)
+          const keys = new Set()
+          for (const row of updatedRows) {
+            const key = `${row.course_id}\0${String(row.subject || "").trim().toLocaleLowerCase("es")}`
+            if (keys.has(key)) {
+              const error = new Error("Ya existe un horario para ese curso y materia.")
+              error.code = "23505"
+              error.status = 409
+              throw error
+            }
+            keys.add(key)
+          }
+        }
+        if (table === "course_subject_catalog") {
+          const updatedRows = rows.map(row => predicate(row) ? { ...row, ...structuredClone(update) } : row)
+          const names = new Set()
+          for (const row of updatedRows) {
+            const name = String(row.name || "").trim().toLocaleLowerCase("es")
+            if (names.has(name)) {
+              const error = new Error("Ya existe una materia con ese nombre.")
+              error.code = "23505"
+              error.status = 409
+              throw error
+            }
+            names.add(name)
+          }
+        }
         let matched = 0
         database.tables[table] = rows.map(row => {
           if (!predicate(row)) return row

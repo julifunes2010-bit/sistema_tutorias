@@ -20,8 +20,8 @@
 <script setup>
 import { ref } from "vue"
 import { useRouter } from "vue-router"
+import { solicitarApiPublica } from "./api.js"
 
-const API = "http://localhost:3000/api"
 const router = useRouter()
 const email = ref(localStorage.getItem("recordarEmail") || "")
 const password = ref("")
@@ -36,9 +36,10 @@ async function iniciarSesion() {
   if (!correo || !password.value) { error.value = "Completá el correo y la contraseña."; return }
   cargando.value = true
   try {
-    const respuesta = await fetch(`${API}/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: correo, password: password.value }) })
-    const datos = await respuesta.json()
-    if (!respuesta.ok) throw new Error(datos.mensaje)
+    const datos = await solicitarApiPublica("/login", {
+      method: "POST",
+      body: JSON.stringify({ email: correo, password: password.value })
+    })
     if (recordar.value) localStorage.setItem("recordarEmail", correo)
     else localStorage.removeItem("recordarEmail")
     localStorage.setItem("usuario", JSON.stringify(datos.usuario))

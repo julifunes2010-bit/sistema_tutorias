@@ -47,7 +47,8 @@ await storage.insertRows("app_users", [{
   password_hash: passwordHash.toString("base64"),
   role: "director",
   courses_assigned: [],
-  subjects_assigned: []
+  subjects_assigned: [],
+  course_subject_assignments: []
 }])
 
 console.log("Cuenta local de director creada.")

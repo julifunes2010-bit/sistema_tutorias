@@ -62,6 +62,7 @@
 
         <!-- NUEVA CITACIÓN -->
         <router-link
+          v-if="usuario?.rol === 'profesor'"
           to="/nueva-citacion"
           class="menu-item"
         >
@@ -91,9 +92,37 @@
           </span>
 
           <span>
-            Mis citaciones
+            {{ esEquipoGestion ? "Tutorías" : "Mis Tutorías" }}
           </span>
 
+        </router-link>
+
+        <router-link
+          v-if="esEquipoGestion"
+          to="/profesores"
+          class="menu-item"
+        >
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="9" cy="8" r="3" />
+              <path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5" />
+            </svg>
+          </span>
+          <span>Cuentas y profesores</span>
+        </router-link>
+
+        <router-link
+          v-if="esEquipoGestion"
+          to="/horarios"
+          class="menu-item"
+        >
+          <span class="menu-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+          </span>
+          <span>Horarios</span>
         </router-link>
 
 
@@ -302,77 +331,6 @@
           </div>
 
         </div>
-        <!-- =====================================
-             AYUDA
-        ====================================== -->
-
-        <div class="setting-row">
-
-          <div class="setting-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.8c-1.1 1.1-1.9 1.3-1.9 3" />
-              <path d="M12 17.5h.01" />
-            </svg>
-          </div>
-
-
-          <div class="setting-info">
-
-            <h2>
-              Ayuda
-            </h2>
-
-            <p>
-              Consultá información y asistencia sobre el sistema.
-            </p>
-
-          </div>
-
-
-        </div>
-
-
-        <!-- =====================================
-             CERRAR SESIÓN
-        ====================================== -->
-
-        <div class="setting-row logout-row">
-
-          <div class="setting-icon logout-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
-              <path d="M14 16l4-4-4-4M18 12H9" />
-            </svg>
-          </div>
-
-
-          <div class="setting-info">
-
-            <h2>
-              Cerrar sesión
-            </h2>
-
-            <p>
-              Salí de tu cuenta y volvé a la pantalla de inicio.
-            </p>
-
-          </div>
-
-
-          <button
-            type="button"
-            class="logout-button"
-            @click="cerrarSesion"
-          >
-
-            Cerrar sesión
-
-          </button>
-
-        </div>
-
-
       </section>
       <!-- =========================================
            FOOTER
@@ -422,8 +380,7 @@
 
 
 <script>
-
-const API = "http://localhost:3000/api"
+const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 
 function leerUsuarioActual() {
   try {
@@ -457,6 +414,12 @@ export default {
 
   created() {
     this.cargarPerfil()
+  },
+
+  computed: {
+    esEquipoGestion() {
+      return ROLES_ADMINISTRATIVOS.includes(this.usuario?.rol)
+    }
   },
 
   methods: {
@@ -544,37 +507,6 @@ export default {
       document.documentElement.dataset.theme = this.tema
       localStorage.setItem("temaAplicacion", this.tema)
     },
-
-    mostrarAyuda() {
-
-      alert(
-        "Acá podrás encontrar ayuda sobre el sistema de tutorías."
-      )
-
-    },
-
-
-    async cerrarSesion() {
-      const sessionToken = localStorage.getItem("sessionToken")
-      try {
-        if (sessionToken) {
-          const respuesta = await fetch(`${API}/logout`, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${sessionToken}` }
-          })
-          if (!respuesta.ok) {
-            throw new Error(`El servidor respondió con estado ${respuesta.status}.`)
-          }
-        }
-      } catch (error) {
-        console.error("No se pudo invalidar la sesión en el servidor:", error)
-        window.alert("Se cerrará la sesión en este dispositivo, pero no se pudo invalidar en el servidor.")
-      } finally {
-        localStorage.removeItem("usuario")
-        localStorage.removeItem("sessionToken")
-        await this.$router.replace({ name: "Login" })
-      }
-    }
 
   }
 

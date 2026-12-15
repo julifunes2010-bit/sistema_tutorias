@@ -2,8 +2,8 @@
   <main class="appointments-page">
     <header class="page-header">
       <div>
-        <h1>Mis tutorías</h1>
-        <p>Tutorías creadas y registro de asistencia de estudiantes citados.</p>
+        <h1>{{ esAdministrador ? "Tutorías" : "Mis Tutorías" }}</h1>
+        <p>Consultá las tutorías y el registro de asistencia de estudiantes citados.</p>
       </div>
       <div class="header-actions">
         <router-link
@@ -26,14 +26,55 @@
     <p v-if="mensajeError" class="message error" role="alert">{{ mensajeError }}</p>
     <p v-if="mensajeExito" class="message success" role="status">{{ mensajeExito }}</p>
 
+    <section v-if="esAdministrador" class="tutoria-filters" aria-label="Filtros de tutorías">
+      <label class="filter-field">
+        Curso
+        <select v-model="cursoSeleccionado">
+          <option value="">Todos los cursos</option>
+          <option v-for="curso in cursosDisponibles" :key="curso" :value="curso">
+            {{ etiquetaCurso(curso) }}
+          </option>
+        </select>
+      </label>
+
+      <label class="filter-field">
+        Materia
+        <select v-model="materiaSeleccionada">
+          <option value="">Todas las materias</option>
+          <option v-for="materia in materiasDisponibles" :key="materia" :value="materia">
+            {{ materia }}
+          </option>
+        </select>
+      </label>
+
+      <label class="filter-field">
+        Mes
+        <input v-model="mesSeleccionado" type="month" aria-label="Filtrar tutorías por mes">
+      </label>
+
+      <button
+        v-if="cursoSeleccionado || materiaSeleccionada || mesSeleccionado"
+        type="button"
+        class="clear-filters"
+        @click="limpiarFiltros"
+      >
+        Limpiar filtros
+      </button>
+    </section>
+
+    <label v-else class="month-filter">
+      Filtrar por mes
+      <input v-model="mesSeleccionado" type="month" aria-label="Filtrar tutorías por mes">
+    </label>
+
     <div class="appointments-layout">
       <section class="appointments-list">
         <p v-if="cargando" class="empty-state">Cargando tutorías...</p>
-        <p v-else-if="!mensajeError && tutorias.length === 0" class="empty-state">
+        <p v-else-if="!mensajeError && tutoriasFiltradas.length === 0" class="empty-state">
           Todavía no hay tutorías creadas.
         </p>
         <button
-          v-for="tutoria in tutorias"
+          v-for="tutoria in tutoriasFiltradas"
           :key="tutoria.id"
           type="button"
           class="appointment-card"
@@ -41,7 +82,7 @@
           @click="seleccionarTutoria(tutoria)"
         >
           <strong>{{ tutoria.subject }}</strong>
-          <span>{{ tutoria.course_id }} año · {{ tutoria.teacher_email }}</span>
+          <span>{{ etiquetaCurso(tutoria.course_id) }} · {{ tutoria.teacher_name }}</span>
           <span>{{ formatearFecha(tutoria.scheduled_date) }} · {{ tutoria.scheduled_time.slice(0, 5) }}</span>
         </button>
       </section>
@@ -55,11 +96,11 @@
           <div>
             <h2>{{ tutoriaSeleccionada.subject }}</h2>
             <p>
-              {{ tutoriaSeleccionada.course_id }} año ·
+              {{ etiquetaCurso(tutoriaSeleccionada.course_id) }} ·
               {{ formatearFecha(tutoriaSeleccionada.scheduled_date) }} ·
               {{ tutoriaSeleccionada.scheduled_time.slice(0, 5) }}
             </p>
-            <p>Profesor: {{ tutoriaSeleccionada.teacher_email }}</p>
+            <p>Profesor: {{ tutoriaSeleccionada.teacher_name }}</p>
           </div>
           <button type="button" class="back-button" @click="cerrarDetalle">Volver a la lista</button>
         </div>
@@ -87,7 +128,7 @@
           {{ guardandoAsistencia ? "Guardando..." : "Guardar asistencia" }}
         </button>
         <p v-else-if="estudiantes.length" class="hint">
-          Solo el profesor responsable o dirección pueden registrar la asistencia.
+          Solo el profesor responsable o el Equipo de Gestión pueden registrar la asistencia.
         </p>
       </section>
 
@@ -99,31 +140,8 @@
 </template>
 
 <script>
-const API = "http://localhost:3000/api"
+import { solicitarApi } from "./api.js"
 const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
-
-async function solicitarApi(ruta, opciones = {}) {
-  const token = localStorage.getItem("sessionToken")
-  if (!token) throw new Error("Tu sesión no está activa. Volvé a iniciar sesión.")
-
-  let respuesta
-  try {
-    respuesta = await fetch(`${API}${ruta}`, {
-      ...opciones,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...opciones.headers
-      }
-    })
-  } catch {
-    throw new Error("No se pudo conectar con el servidor.")
-  }
-
-  const datos = await respuesta.json()
-  if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo completar la operación.")
-  return datos
-}
 
 function leerUsuarioActual() {
   try {
@@ -140,6 +158,9 @@ export default {
     return {
       usuario: leerUsuarioActual(),
       tutorias: [],
+      mesSeleccionado: "",
+      cursoSeleccionado: "",
+      materiaSeleccionada: "",
       tutoriaSeleccionada: null,
       estudiantes: [],
       cargando: true,
@@ -156,8 +177,37 @@ export default {
     },
 
     puedeMarcarAsistencia() {
-      return this.usuario?.rol === "director" ||
+      return this.esAdministrador ||
         (this.usuario?.rol === "profesor" && this.usuario.email === this.tutoriaSeleccionada?.teacher_email)
+    },
+
+    cursosDisponibles() {
+      return [...new Set(this.tutorias
+        .map(tutoria => tutoria.course_id)
+        .filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "es", { numeric: true }))
+    },
+
+    materiasDisponibles() {
+      return [...new Set(this.tutorias
+        .map(tutoria => tutoria.subject)
+        .filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "es"))
+    },
+
+    tutoriasFiltradas() {
+      return this.tutorias.filter(tutoria => {
+        const coincideCurso = !this.esAdministrador ||
+          !this.cursoSeleccionado ||
+          tutoria.course_id === this.cursoSeleccionado
+        const coincideMateria = !this.esAdministrador ||
+          !this.materiaSeleccionada ||
+          tutoria.subject === this.materiaSeleccionada
+        const coincideMes = !this.mesSeleccionado ||
+          tutoria.scheduled_date.startsWith(`${this.mesSeleccionado}-`)
+
+        return coincideCurso && coincideMateria && coincideMes
+      })
     }
   },
 
@@ -176,6 +226,12 @@ export default {
   },
 
   methods: {
+    limpiarFiltros() {
+      this.cursoSeleccionado = ""
+      this.materiaSeleccionada = ""
+      this.mesSeleccionado = ""
+    },
+
     async cargarTutorias() {
       this.cargando = true
       this.mensajeError = ""
@@ -215,6 +271,16 @@ export default {
 
     async cerrarDetalle() {
       await this.$router.push({ name: "MisCitaciones" })
+    },
+
+    etiquetaCurso(cursoId) {
+      return {
+        "1ro": "1er año",
+        "2do": "2do año",
+        "3ro": "3er año",
+        "4to": "4to año",
+        "5to": "5to año"
+      }[cursoId] || cursoId
     },
 
     async guardarAsistencia() {
@@ -285,6 +351,66 @@ export default {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.month-filter {
+  display: inline-grid;
+  gap: 6px;
+  margin-bottom: 18px;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.month-filter input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d6d9df;
+  border-radius: 7px;
+  background: white;
+  font: inherit;
+}
+
+.tutoria-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(150px, 220px)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: white;
+}
+
+.filter-field {
+  display: grid;
+  gap: 6px;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filter-field select,
+.filter-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d6d9df;
+  border-radius: 7px;
+  background: white;
+  color: #333;
+  font: inherit;
+}
+
+.clear-filters {
+  min-height: 38px;
+  border: 1px solid #5159d8;
+  border-radius: 7px;
+  background: transparent;
+  color: #5159d8;
+  font: inherit;
+  cursor: pointer;
 }
 
 h1,
@@ -410,6 +536,10 @@ p {
 @media (max-width: 760px) {
   .appointments-page {
     padding: 24px 16px;
+  }
+
+  .tutoria-filters {
+    grid-template-columns: 1fr;
   }
 
   .appointments-layout {

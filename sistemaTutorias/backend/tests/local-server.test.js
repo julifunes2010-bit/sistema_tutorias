@@ -117,6 +117,7 @@ test("local server persists registration, tutoring, and attendance without exter
         rol: "profesor"
       }
     })
+
     assert.equal(registro.mensaje, "Cuenta creada. Ya podés iniciar sesión.")
     const solicitudes = await request(server.baseUrl, "/solicitudes-registro", { token: director.sessionToken })
     assert.deepEqual(solicitudes.solicitudes, [])
