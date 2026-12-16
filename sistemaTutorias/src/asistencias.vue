@@ -57,6 +57,18 @@
         </button>
       </section>
 
+      <div class="export-toolbar">
+        <span>{{ registrosFiltrados.length }} registros para exportar</span>
+        <button
+          type="button"
+          class="export-button"
+          :disabled="cargando || exportando || registrosFiltrados.length === 0"
+          @click="exportarExcel"
+        >
+          {{ exportando ? "Preparando Excel..." : "Descargar Excel" }}
+        </button>
+      </div>
+
       <section class="attendance-content">
         <p v-if="cargando" class="empty-state">Cargando asistencias...</p>
         <p v-else-if="registrosFiltrados.length === 0" class="empty-state">
@@ -98,6 +110,7 @@
 
 <script>
 import { solicitarApi } from "./api.js"
+import { crearArchivoAsistenciasXlsx } from "./exportar-asistencias-xlsx.js"
 
 const ROLES_ADMINISTRATIVOS = ["director", "preceptor", "coordinador", "secretario"]
 
@@ -121,6 +134,7 @@ export default {
       materiaSeleccionada: "",
       estudianteSeleccionado: "",
       cargando: true,
+      exportando: false,
       mensajeError: ""
     }
   },
@@ -165,6 +179,50 @@ export default {
   },
 
   methods: {
+    async exportarExcel() {
+      if (!this.esEquipoGestion || this.registrosFiltrados.length === 0) return
+
+      this.exportando = true
+      this.mensajeError = ""
+      try {
+        const filas = [
+          ["Fecha", "Hora", "Curso", "Materia", "Profesor", "Estudiante", "Estado"],
+          ...this.registrosFiltrados.map(registro => [
+            this.formatearFecha(registro.fecha),
+            String(registro.hora).slice(0, 5),
+            this.etiquetaCurso(registro.cursoId),
+            registro.materia,
+            registro.profesor,
+            registro.estudiante,
+            this.etiquetaEstado(registro.estado)
+          ])
+        ]
+        const contenido = crearArchivoAsistenciasXlsx(filas)
+        const archivo = new Blob([contenido], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        })
+        const url = URL.createObjectURL(archivo)
+        const enlace = document.createElement("a")
+        const ahora = new Date()
+        const fechaArchivo = [
+          ahora.getFullYear(),
+          String(ahora.getMonth() + 1).padStart(2, "0"),
+          String(ahora.getDate()).padStart(2, "0")
+        ].join("-")
+        enlace.href = url
+        enlace.download = `asistencias-${fechaArchivo}.xlsx`
+        document.body.append(enlace)
+        enlace.click()
+        enlace.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      } catch (error) {
+        console.error("Error exportando las asistencias a Excel:", error)
+        this.mensajeError = "No se pudo generar el archivo Excel."
+      } finally {
+        this.exportando = false
+      }
+    },
+
     limpiarFiltros() {
       this.mesSeleccionado = ""
       this.cursoSeleccionado = ""
@@ -250,6 +308,7 @@ export default {
 }
 
 .back-link,
+.export-button,
 .clear-button {
   border: 0;
   border-radius: 7px;
@@ -259,6 +318,30 @@ export default {
   font: inherit;
   text-decoration: none;
   cursor: pointer;
+}
+
+.export-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  gap: 10px;
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.export-toolbar button {
+  min-height: 38px;
+}
+
+.export-button {
+  background: #18794e;
+}
+
+.export-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .attendance-filters {

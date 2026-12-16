@@ -4,14 +4,16 @@
     <div class="route-content">
       <router-view />
     </div>
+    <FooterGlobal />
   </div>
 </template>
 
 <script>
 import MenuLateral from "./components/MenuLateral.vue"
+import FooterGlobal from "./components/FooterGlobal.vue"
 
 export default {
-  components: { MenuLateral },
+  components: { MenuLateral, FooterGlobal },
 
   computed: {
     mostrarMenu() {
@@ -24,17 +26,25 @@ export default {
 
 <style>
 .app-shell {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 
 .app-shell.with-persistent-menu {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   min-height: 100vh;
 }
 
 .route-content {
+  flex: 1 0 auto;
   min-width: 0;
+}
+
+.route-content .footer {
+  display: none !important;
 }
 
 @media (max-width: 700px) {

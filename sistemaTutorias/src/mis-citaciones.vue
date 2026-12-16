@@ -128,7 +128,7 @@
           {{ guardandoAsistencia ? "Guardando..." : "Guardar asistencia" }}
         </button>
         <p v-else-if="estudiantes.length" class="hint">
-          Solo el profesor responsable o el Equipo de Gestión pueden registrar la asistencia.
+          Solo el profesor responsable puede registrar la asistencia. El Equipo de Gestión puede consultarla.
         </p>
       </section>
 
@@ -177,8 +177,8 @@ export default {
     },
 
     puedeMarcarAsistencia() {
-      return this.esAdministrador ||
-        (this.usuario?.rol === "profesor" && this.usuario.email === this.tutoriaSeleccionada?.teacher_email)
+      return this.usuario?.rol === "profesor" &&
+        this.usuario.email === this.tutoriaSeleccionada?.teacher_email
     },
 
     cursosDisponibles() {
@@ -240,6 +240,18 @@ export default {
         this.tutorias = datos.tutorias
         const idSolicitado = this.$route.query.tutoria
         if (idSolicitado) await this.cargarDetalle(idSolicitado)
+        const avisoCorreo = this.$route.query.avisoCorreo
+        if (avisoCorreo === "sin_confirmacion") {
+          this.mensajeError = "La tutoría se creó, pero el backend no confirmó el envío. Reiniciá el servidor para aplicar los cambios."
+        } else if (avisoCorreo === "sin_configuracion") {
+          this.mensajeError = "La tutoría se creó, pero Gmail no está configurado para el backend."
+        } else if (avisoCorreo === "correo_faltante") {
+          this.mensajeError = "La tutoría se creó, pero uno o más estudiantes no tienen un correo institucional válido cargado."
+        } else if (avisoCorreo === "fallo_envio") {
+          this.mensajeError = "La tutoría se creó, pero Gmail rechazó uno o más envíos. Revisá el registro del backend y las credenciales de aplicación."
+        } else if (avisoCorreo === "ok") {
+          this.mensajeExito = "Tutoría creada y notificación enviada a los estudiantes."
+        }
       } catch (error) {
         this.mensajeError = error.message || "No se pudieron cargar las tutorías."
       } finally {

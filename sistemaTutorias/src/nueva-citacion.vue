@@ -331,9 +331,19 @@ export default {
             estudianteIds: this.estudianteIds
           })
         })
+        const notificaciones = datos.notificaciones
+        const avisoCorreo = !notificaciones
+          ? "sin_confirmacion"
+          : !notificaciones.gmailConfigurado
+            ? "sin_configuracion"
+            : notificaciones.sinCorreo
+              ? "correo_faltante"
+              : notificaciones.fallidos
+                ? "fallo_envio"
+                : "ok"
         await this.$router.push({
           name: "MisCitaciones",
-          query: { tutoria: datos.tutoria.id }
+          query: { tutoria: datos.tutoria.id, avisoCorreo }
         })
       } catch (error) {
         this.mensajeError = error.message || "No se pudo crear la tutoría."

@@ -280,3 +280,132 @@ test("local server persists registration, tutoring, and attendance without exter
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test("tutoria creation reports student email notification status", { timeout: 20000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "tutorias-email-notification-"))
+  const dataFile = path.join(directory, "local-data.json")
+  const storage = createLocalStorage(dataFile)
+  const salt = crypto.randomBytes(16)
+  const teacherEmail = "profesor@escuelasproa.edu.ar"
+  const studentId = crypto.randomUUID()
+
+  await storage.insertRows("app_users", [{
+    email: teacherEmail,
+    salt: salt.toString("base64"),
+    password_hash: crypto.scryptSync("profesor123", salt, 64).toString("base64"),
+    role: "profesor",
+    course_subject_assignments: [{ cursoId: "1ro", materia: "Matemática" }]
+  }])
+  await storage.insertRows("course_students", [{
+    id: studentId,
+    course_id: "1ro",
+    name: "Estudiante",
+    last_name: "Prueba",
+    email: "estudiante@escuelasproa.edu.ar"
+  }])
+  await storage.insertRows("tutoring_schedules", [{
+    id: crypto.randomUUID(),
+    course_id: "1ro",
+    subject: "Matemática",
+    weekday: 3,
+    start_time: "10:30"
+  }])
+
+  let server
+  try {
+    server = await startServer(dataFile)
+    const profesor = await request(server.baseUrl, "/login", {
+      method: "POST",
+      body: { email: teacherEmail, password: "profesor123" }
+    })
+    const creada = await request(server.baseUrl, "/tutorias", {
+      method: "POST",
+      token: profesor.sessionToken,
+      body: {
+        cursoId: "1ro",
+        materia: "Matemática",
+        fecha: "2030-01-02",
+        hora: "10:30",
+        estudianteIds: [studentId]
+      }
+    })
+
+    assert.deepEqual(creada.notificaciones, {
+      enviados: 0,
+      fallidos: 1,
+      sinCorreo: 0,
+      gmailConfigurado: false
+    })
+    const participantes = await storage.readTable("tutoria_students")
+    assert.equal(participantes.length, 1)
+    assert.equal(participantes[0].tutoria_id, creada.tutoria.id)
+  } finally {
+    if (server) await stopServer(server)
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test("only the responsible teacher can modify attendance", { timeout: 20000 }, async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "tutorias-attendance-permissions-"))
+  const dataFile = path.join(directory, "local-data.json")
+  const storage = createLocalStorage(dataFile)
+  const tutoriaId = crypto.randomUUID()
+  const asistenciaId = crypto.randomUUID()
+  const createUser = (email, role) => {
+    const salt = crypto.randomBytes(16)
+    return {
+      email,
+      salt: salt.toString("base64"),
+      password_hash: crypto.scryptSync("clave123", salt, 64).toString("base64"),
+      role,
+      first_name: "Usuario",
+      last_name: "Prueba"
+    }
+  }
+  await storage.insertRows("app_users", [
+    createUser("director@escuelasproa.edu.ar", "director"),
+    createUser("profesor@escuelasproa.edu.ar", "profesor")
+  ])
+  await storage.insertRows("tutorias", [{
+    id: tutoriaId,
+    teacher_email: "profesor@escuelasproa.edu.ar"
+  }])
+  await storage.insertRows("tutoria_students", [{
+    id: asistenciaId,
+    tutoria_id: tutoriaId,
+    attendance_status: "pendiente"
+  }])
+
+  let server
+  try {
+    server = await startServer(dataFile)
+    const director = await request(server.baseUrl, "/login", {
+      method: "POST",
+      body: { email: "director@escuelasproa.edu.ar", password: "clave123" }
+    })
+    const profesor = await request(server.baseUrl, "/login", {
+      method: "POST",
+      body: { email: "profesor@escuelasproa.edu.ar", password: "clave123" }
+    })
+    const gestionRespuesta = await fetch(`${server.baseUrl}/tutorias/${tutoriaId}/asistencia`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${director.sessionToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ asistencias: [{ id: asistenciaId, estado: "ausente" }] })
+    })
+    assert.equal(gestionRespuesta.status, 403)
+    assert.equal((await storage.readTable("tutoria_students"))[0].attendance_status, "pendiente")
+
+    await request(server.baseUrl, `/tutorias/${tutoriaId}/asistencia`, {
+      method: "PATCH",
+      token: profesor.sessionToken,
+      body: { asistencias: [{ id: asistenciaId, estado: "presente" }] }
+    })
+    assert.equal((await storage.readTable("tutoria_students"))[0].attendance_status, "presente")
+  } finally {
+    if (server) await stopServer(server)
+    await rm(directory, { recursive: true, force: true })
+  }
+})

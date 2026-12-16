@@ -3,9 +3,12 @@ import cors from "cors"
 import dotenv from "dotenv"
 import nodemailer from "nodemailer"
 import crypto from "crypto"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { createLocalStorage } from "./local-storage.js"
 
-dotenv.config()
+const BACKEND_DIRECTORY = path.dirname(fileURLToPath(import.meta.url))
+dotenv.config({ path: path.resolve(BACKEND_DIRECTORY, "..", ".env") })
 
 const app = express()
 const PORT = process.env.PORT || 3000
@@ -327,9 +330,8 @@ function asignacionesDocentesPara(usuario) {
     : []
 }
 
-function puedeGestionarTutoria(usuario, tutoria) {
-  return ROLES_ADMINISTRATIVOS.includes(usuario.rol) ||
-    (usuario.rol === "profesor" && usuario.email === tutoria.teacher_email)
+function puedeMarcarAsistencia(usuario, tutoria) {
+  return usuario.rol === "profesor" && usuario.email === tutoria.teacher_email
 }
 
 async function solicitarSupabase(endpoint, opciones = {}) {
@@ -372,10 +374,14 @@ async function solicitarSupabase(endpoint, opciones = {}) {
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD
+    user: process.env.GMAIL_USER?.trim(),
+    pass: process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "")
   }
 })
+
+console.info(
+  `Notificaciones por Gmail: ${process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? "configuradas" : "no configuradas"}`
+)
 
 app.get("/api/health", (req, res) => {
   res.json({ ok: true, modo: LOCAL_MODE ? "local" : "supabase", mensaje: "Servidor funcionando" })
@@ -1611,7 +1617,7 @@ app.post("/api/tutorias", async (req, res) => {
     }
 
     const alumnosQuery = new URLSearchParams({
-      select: "id,name,last_name",
+      select: "id,name,last_name,email",
       course_id: `eq.${cursoId}`,
       id: `in.(${idsUnicos.join(",")})`
     })
@@ -1681,7 +1687,52 @@ app.post("/api/tutorias", async (req, res) => {
       throw error
     }
 
-    res.status(201).json({ tutoria })
+    const correosConfigurados = Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
+    const destinatarios = alumnos.filter(alumno =>
+      typeof alumno.email === "string" && esCorreoInstitucional(alumno.email.trim().toLowerCase())
+    )
+    let correosEnviados = 0
+    if (correosConfigurados) {
+      const [ano, mes, dia] = fecha.split("-")
+      const resultados = await Promise.allSettled(destinatarios.map(alumno =>
+        transporter.sendMail({
+          from: `Tutorías PROA <${process.env.GMAIL_USER}>`,
+          to: alumno.email.trim().toLowerCase(),
+          subject: `¡Te esperamos en tu tutoría de ${materia}!`,
+          text: [
+            `¡Hola ${[alumno.name, alumno.last_name].filter(Boolean).join(" ")}!`,
+            "",
+            "¡Ya está programada tu tutoría! Te compartimos los datos para que puedas organizarte:",
+            "",
+            `Curso: ${cursoId}`,
+            `Materia: ${materia}`,
+            `Fecha: ${dia}/${mes}/${ano}`,
+            `Hora: ${hora}`,
+            "",
+            "Si no podés asistir, avisale a tu profesor/a con anticipación.",
+            "",
+            "¡Nos vemos pronto!",
+            "Equipo de Tutorías PROA"
+          ].join("\n")
+        })
+      ))
+      correosEnviados = resultados.filter(resultado => resultado.status === "fulfilled").length
+      for (const resultado of resultados) {
+        if (resultado.status === "rejected") {
+          console.error("No se pudo enviar una notificación de tutoría:", resultado.reason?.message || "Error de correo.")
+        }
+      }
+    }
+
+    res.status(201).json({
+      tutoria,
+      notificaciones: {
+        enviados: correosEnviados,
+        fallidos: destinatarios.length - correosEnviados,
+        sinCorreo: alumnos.length - destinatarios.length,
+        gmailConfigurado: correosConfigurados
+      }
+    })
   } catch (error) {
     console.error(`Error creando tutoría${LOCAL_MODE ? " localmente" : " en Supabase"}:`, error)
     res.status(error.status === 503 ? 503 : 500).json({
@@ -1774,8 +1825,8 @@ app.patch("/api/tutorias/:tutoriaId/asistencia", async (req, res) => {
       ? tutorias.find(fila => fila.id === req.params.tutoriaId)
       : Array.isArray(tutorias) ? tutorias[0] : null
     if (!tutoria) return res.status(404).json({ mensaje: "No se encontró esa tutoría." })
-    if (!puedeGestionarTutoria(usuario, tutoria)) {
-      return res.status(403).json({ mensaje: "Solo el profesor responsable o el Equipo de Gestión pueden registrar asistencia." })
+    if (!puedeMarcarAsistencia(usuario, tutoria)) {
+      return res.status(403).json({ mensaje: "Solo el profesor responsable puede registrar la asistencia." })
     }
 
     const ids = [...new Set(req.body.asistencias.map(asistencia => asistencia.id))]
